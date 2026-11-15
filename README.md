@@ -1,0 +1,52 @@
+# buyer-panel
+
+A Claude Code skill that tests an offer on 20 simulated buyers before you spend money on it.
+
+What makes it different from other "fake customer" prompts:
+
+- **Research first.** It finds how your buyers handle and pay for the job today, what rivals charge (from
+  their pricing pages), and what buyers say in their own words, with links.
+- **Buyers built from that research**, each shown a real quote, with a fixed share of people who are happy
+  with what they have.
+- **Each buyer answers alone**: a separate headless Claude call with no tools, no files, no memory of the
+  others.
+- **A money ladder, not one question.** It asks whether they would switch from the rival they pay today
+  (or pay at all, or pay your price), then how they'd pay, how often, how much, who signs, and the longest
+  commitment, with no "maybe" allowed.
+- **Fix and re-test.** It fixes the top objection and runs the same buyers again, so the difference is
+  the change and the next objection shows up.
+- **Honest about limits**: tested against real campaign results, it says plainly what simulated buyers get wrong.
+
+Best for services and software sold to businesses, comparing pitches before a cold campaign, pricing a
+service, and working out why emails don't get replies.
+
+## Install
+
+```bash
+git clone https://github.com/saroi-ai/buyer-panel ~/.claude/skills/buyer-panel
+```
+
+Then in Claude Code: `/buyer-panel https://your-site.com` or `/buyer-panel "one line about your idea"`.
+
+Needs Python 3.9+ and the `claude` CLI logged in. On a Claude subscription the panel uses your plan; with
+an API key, 20 buyers on Sonnet cost about $0.20.
+
+## What it's good and bad at
+
+`examples/profile.example.json` shows the panel shape (made-up business).
+
+When we checked panels against real campaign results, they found the right objections but were far too
+positive on the yes rate and on pay-per-use pricing. That is why the skill treats yes rates as a ceiling,
+compares versions with each other, and treats the money ladder as questions to check, not answers.
+
+## Next step
+
+`buyer-panel/handoff.json` carries everything to [Saroi Demand](https://demand.saroi.ai/?from=buyer-panel),
+which checks the objections against real buyer posts, finds rival prices and ads, corrects simulated answers
+with results from real campaigns, and runs versions with real buyers.
+
+## Tests
+
+```bash
+python3 tests/test_panel.py
+```

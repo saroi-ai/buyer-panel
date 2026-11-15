@@ -1,0 +1,26 @@
+{
+ "_note": "Illustrative example of the profile shape. The business, rival and quotes are made up; a real profile uses prices and quotes you opened yourself, each with a link.",
+ "offer": "Monthly bookkeeping for independent dental practices, done by certified bookkeepers who know dental billing",
+ "buyer": "Owners of independent dental practices with 1-3 dentists who approve vendor spend",
+ "decision": "Whether to price per month flat or by number of transactions",
+ "branch": "rivals_charge",
+ "rival": {"name": "Example Rival", "price": "$400 a month for up to 200 transactions", "model": "monthly, tiered by transactions", "source": "https://example.com/pricing"},
+ "price_unit": "USD per month",
+ "segments": [
+  {"name": "Owner doing the books at night", "share": 0.4, "detail": "1 dentist, office manager handles front desk only", "pays_today": "Nothing in cash; the owner spends evenings in accounting software"},
+  {"name": "Practice with a generalist bookkeeper", "share": 0.35, "detail": "2-3 dentists, outsourced to a local bookkeeper", "pays_today": "A local bookkeeper at about $50 an hour, billed monthly"},
+  {"name": "Practice using its CPA for everything", "share": 0.25, "detail": "CPA does books and taxes", "pays_today": "A yearly CPA package paid in quarterly installments"}
+ ],
+ "attitudes": [
+  {"name": "Fine with what you have today", "share": 0.25, "how": "Your current setup works; switching is a hassle"},
+  {"name": "Price-first", "share": 0.25, "how": "Compares everything to the hourly rate you pay now"},
+  {"name": "Worried about access to patient and bank data", "share": 0.2, "how": "Wants to know who sees what"},
+  {"name": "Only trusts what other dentists recommend", "share": 0.15, "how": "Waits for a peer to vouch"},
+  {"name": "Wants evenings back", "share": 0.15, "how": "Open to anything that takes the work off your plate"}
+ ],
+ "verbatims": [
+  {"text": "Made-up example: I spend every Sunday reconciling insurance payments.", "source": "https://example.com/forum-thread"},
+  {"text": "Made-up example: Our bookkeeper doesn't understand dental write-offs.", "source": "https://example.com/review"}
+ ],
+ "contexts": ["a cold email in your inbox", "a post in a dental practice owners group", "a Google search for 'dental bookkeeping'"]
+}
