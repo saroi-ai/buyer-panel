@@ -165,7 +165,7 @@ class Screen(unittest.TestCase):
         mp, vp = os.path.join(tmp, "map.json"), os.path.join(tmp, "v1.md")
         json.dump(map_rows(12), open(mp, "w"))
         open(vp, "w").write("Offer")
-        lands = iter(["no", "yes", "maybe"] * 4)
+        lands = iter(["no", "yes", "no"] * 4)
         seen = []
 
         def run(cmd, stdin):
@@ -176,7 +176,8 @@ class Screen(unittest.TestCase):
         self.assertEqual((len(res), failed), (12, []))
         self.assertEqual(len(set(seen)), 12)
         self.assertEqual(res[0]["lands"], "yes")
-        self.assertIn("**4 yes, 4 maybe, 4 no**", md)
+        self.assertIn("**4 of 12 would act this week** (8 no)", md)
+        self.assertNotIn("['|", md)
 
 
 

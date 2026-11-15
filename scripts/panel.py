@@ -563,7 +563,7 @@ def summary(dirs):
 # ── market map and screen: many buyer profiles, one quick isolated question each ──
 MEASURES = ("clear_problem", "budget", "market_size", "reach", "crowded")
 MAP_FIELDS = ("name", "size", "role", "need", "pays_today", "budget", "where", "built_from")
-LANDS = ("yes", "maybe", "no")
+LANDS = ("yes", "no")
 MAP_MIN, MAP_MAX = 12, 20
 
 
@@ -595,16 +595,16 @@ Most offers don't land with most buyers. You are busy and fine without new vendo
 
 
 def screen_question(offer_text):
-    return ("The offer:\n\n%s\n\nWould this land with you: would you want to hear more, reply or book? "
-            "Answer lands (yes, maybe or no), why in under 20 words in your own voice, and would_need: the one "
-            "thing that would have to be true for you to say yes." % offer_text.strip())
+    return ("The offer:\n\n%s\n\nWould you reply, sign up or book a call this week? There is no maybe: if you "
+            "would not act this week, the answer is no. Answer lands (yes or no), why in under 20 words in your "
+            "own voice, and would_need: the one thing that would have to be true for you to say yes." % offer_text.strip())
 
 
 def screen_problem(a):
     if not isinstance(a, dict):
         return "not an object"
     if a.get("lands") not in LANDS:
-        return "lands must be yes, maybe or no"
+        return "lands must be yes or no"
     if not str(a.get("why") or "").strip():
         return "missing why"
     return None
@@ -642,16 +642,21 @@ def screen(d, map_path, version_path, model="sonnet", concurrency=4, runner=_cal
                 results.append(dict(a, id=r["id"], name=r["name"]))
             else:
                 failed.append((r["id"], err))
-    order = {"yes": 0, "maybe": 1, "no": 2}
+    order = {"yes": 0, "no": 1}
     results.sort(key=lambda x: (order[x["lands"]], x["id"]))
     by_id = {r["id"]: r for r in rows}
     head = ["id", "profile", "companies", "lands", "why", "would need"] + [k.replace("_", " ") for k in MEASURES]
     body = [[x["id"], x["name"], by_id[x["id"]].get("companies", "-"), x["lands"], x["why"], x["would_need"]] + [by_id[x["id"]]["measures"][k] for k in MEASURES]
             for x in results]
     c = Counter(x["lands"] for x in results)
-    md = "## Screen: %s, %d buyer profiles (simulated)\n\n**%d yes, %d maybe, %d no**%s\n\n%s" % (
-        v, len(rows), c["yes"], c["maybe"], c["no"],
-        (" · %d failed: %s" % (len(failed), ", ".join(i for i, _ in failed))) if failed else "", _table(head, body))
+    needs = Counter(x["would_need"].strip().lower()[:60] for x in results)
+    md = "## Screen: %s, %d buyer profiles (simulated)\n\n**%d of %d would act this week** (%d no)%s\n\n%s" % (
+        v, len(rows), c["yes"], len(results), c["no"],
+        (" · %d failed: %s" % (len(failed), ", ".join(i for i, _ in failed))) if failed else "",
+        "\n".join(_table(head, body)))
+    if results and c["yes"] in (0, len(results)):
+        md += ("\n\nEvery profile answered the same way, so the screen can't rank them. Rank by the measures and "
+               "the 'would need' answers instead, and fix the shared objection before the deep panel.")
     _write(os.path.join(d, "results", "screen-%s.json" % v), {"results": results, "failed": failed})
     with open(os.path.join(d, "results", "screen-%s.md" % v), "w", encoding="utf-8") as fh:
         fh.write(md + "\n")

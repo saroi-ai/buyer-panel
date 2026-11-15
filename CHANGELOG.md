@@ -2,6 +2,12 @@
 
 Install an older version with `git clone --branch v0.2.0 https://github.com/saroi-ai/buyer-panel`.
 
+## 0.6.0 — 2026-11-15
+- Found in the first real run (Saroi Demand): the screen let buyers say "maybe" and all 12 profiles did, so
+  it could not rank them. The screen is now yes/no ("would you act this week?"); with forced yes/no 3 of 12
+  said yes. When every profile answers the same, the screen says it can't rank them.
+- Fixed: the screen's table printed as raw Python.
+
 ## 0.5.0 — 2026-11-15
 - Four-question price test for every buyer (too cheap, bargain, getting expensive, too expensive),
   with medians and an acceptable range. Replaces the single fair / walk-away price.
