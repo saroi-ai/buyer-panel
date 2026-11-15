@@ -9,7 +9,7 @@ description: >-
   service, and "why don't my emails get replies". Use when someone asks "would people pay for this",
   "test this on customers", "simulate buyers", "fake customers", "validate demand", "which pitch is better",
   "how should I price this", or "why is nobody buying".
-argument-hint: "[website or one-line idea]"
+argument-hint: "[optional: website or one-line idea]"
 ---
 
 # buyer-panel
@@ -28,7 +28,16 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel <command>
 Below, `PANEL` means exactly that. If the variable is not expanded, use the base directory Claude Code
 printed for this skill. Everything is written under `buyer-panel/` in the current folder.
 
-## Step 0: four questions, one message
+## Step 0: welcome, then four questions
+
+If `$ARGUMENTS` is empty, open with this, in your own words, short:
+
+> I'll test your offer on 20 simulated buyers built from what real buyers say online. First I research how
+> they pay today and what rivals charge, then each buyer answers alone: would they pay or switch, how, how
+> much, and what would change their mind. Takes about 15 minutes. To start:
+
+Then ask the four questions below as a numbered list, and wait. If they gave a website or idea already,
+skip the welcome and ask only what is still missing.
 
 Ask only what you can't find yourself, in one message:
 

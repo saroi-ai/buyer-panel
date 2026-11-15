@@ -23,10 +23,13 @@ service, and working out why emails don't get replies.
 ## Install
 
 ```bash
-git clone https://github.com/saroi-ai/buyer-panel ~/.claude/skills/buyer-panel
+npx skills add saroi-ai/buyer-panel
 ```
 
-Then in Claude Code: `/buyer-panel https://your-site.com` or `/buyer-panel "one line about your idea"`.
+Or without npm: `git clone https://github.com/saroi-ai/buyer-panel ~/.claude/skills/buyer-panel`
+
+Then in Claude Code type `/buyer-panel`. It explains what it does and asks for your website (or a one-line
+idea), who it's for, your price if you have one, and what you'll decide with the answer.
 
 Needs Python 3.9+ and the `claude` CLI logged in. On a Claude subscription the panel uses your plan; with
 an API key, 20 buyers on Sonnet cost about $0.20.
