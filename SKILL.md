@@ -2,10 +2,11 @@
 name: buyer-panel
 description: >-
   To start, type /buyer-panel and give it an idea, or a product or service you have or are thinking of
-  launching. It tests it on 20 simulated buyers built from what real buyers write online: researches how
-  they pay today and what rivals charge, asks each buyer separately, and walks a money ladder (would you
+  launching. It maps 12-20 kinds of buyers in the market from real research, screens each one, then tests
+  the best 2-4 in depth on 20 simulated buyers: researches how they pay today and what rivals charge, asks
+  each buyer separately, and walks a money ladder (would you
   pay or switch, how, how often, how much, who signs). Then it fixes the top objection and re-tests on the
-  same buyers. Takes about 15 minutes. Best for services and software sold to businesses, comparing 2-3
+  same buyers. Takes about 20 minutes. Best for services and software sold to businesses, comparing 2-3
   pitches, pricing, and "why don't my emails get replies". Use when someone asks "would people pay for
   this", "test this on customers", "simulate buyers", "fake customers", "validate demand", "which pitch is
   better", "how should I price this", or "why is nobody buying".
@@ -33,9 +34,9 @@ printed for this skill. Everything is written under `buyer-panel/` in the curren
 If `$ARGUMENTS` is empty, open with this, in your own words, short:
 
 > Give me an idea, or a product or service you already have or are thinking of launching. I'll test it on
-> 20 simulated buyers built from what real buyers say online: first I research how they pay today and what
-> rivals charge, then each buyer answers alone (would they pay or switch, how, how much, what would change
-> their mind). Takes about 15 minutes.
+> simulated buyers built from what real buyers say online. First I research the market and map 12-20 kinds of
+> buyers, screen each one, and you pick the best 2-4. Then 20 buyers from those groups answer alone: would
+> they pay or switch, how, how much, what would change their mind. Takes about 20 minutes.
 
 Then ask the four questions below as a numbered list, and wait. If they gave a website or idea already,
 skip the welcome and ask only what is still missing.
@@ -70,13 +71,47 @@ A page that won't load, blocks you or returns the wrong content is unknown, not 
 could not find. Reddit often blocks direct fetches: if a browser tool is connected, read threads there;
 otherwise use search results, review sites and public communities, and say comments were not read.
 
-## Step 2: build the panel from the research
+## Step 2a: map the whole market first (12 to 20 buyer profiles)
+
+Don't jump to 3 or 4 groups. Map every kind of buyer the research shows, then narrow down. Write
+`buyer-panel/map.json` as `{"profiles": [...]}` with **12 to 20** distinct profiles covering different sizes,
+roles, industries and needs. Include adjacent buyers (people who buy for others, such as agencies or
+consultants) and skeptical ones. Each profile has:
+
+- `name` (short label), `size`, `role` (who decides), `need` (the job, in their words)
+- `pays_today` (how they handle and pay for it now), `budget` (monthly spend estimate from rival prices,
+  always labelled an estimate), `where` (where to reach them), `built_from` (the sources, with links)
+- `measures`, five words-not-scores judgments, each a short phrase with the reason:
+  `clear_problem`, `budget`, `market_size`, `reach`, `crowded`. Say "unknown, research first" where the
+  research doesn't tell you; that is not the same as weak. Reach depends on the founder, so ask them.
+
+Every profile must be someone who appears in the research or on rivals' sites. If the research only
+supports fewer than 12, say so and run with `--min` set to what you have (never invent profiles to fill).
+
+## Step 2b: write the first version and screen every profile
+
+Write `buyer-panel/v1.md`: 3 to 6 plain lines, exactly what a buyer would see. Use only claims the founder
+can deliver. Then:
+
+```bash
+PANEL screen --map buyer-panel/map.json --version buyer-panel/v1.md
+```
+
+One quick isolated call per profile: would this land (yes / maybe / no), why, and what would need to be
+true. It prints the whole map sorted, with the five measures next to each answer.
+
+Show the founder the full table, then recommend **2 to 4 profiles to test in depth**, with one line each on
+why: lands best in the screen, strong measures, a group they can actually reach, or a surprise worth
+checking. Say which strong-looking profiles you dropped and why. The founder picks. A profile that said no
+in the screen can still be worth a deep test when the measures are strong; the screen is a first pass.
+
+## Step 2c: build the deep panel from the picks
 
 Write `buyer-panel/profile.json` (shape: `examples/profile.example.json` in this skill):
 
 - `offer`, `buyer`, `decision`: one line each, in the founder's words.
-- `segments`: 2 to 4 buyer groups with a `share`, a `detail` line and `pays_today` (how this group handles
-  and pays for the job now, from your research).
+- `segments`: the 2 to 4 profiles the founder picked from the map, each with a `share`, a `detail` line and
+  `pays_today` (copied from the map).
 - `attitudes`: 4 to 7 buying attitudes with `share` and `how`. At least one fifth of the panel must be
   people who are fine with what they use today. Panels built only from people with the problem say yes
   too easily.
@@ -94,10 +129,9 @@ Write `buyer-panel/profile.json` (shape: `examples/profile.example.json` in this
 Show the founder the panel in five lines (groups, shares, how they pay today, the first question) and let
 them correct it. A wrong panel makes every answer wrong.
 
-## Step 3: write what the buyer sees
+## Step 3: more versions (optional)
 
-Write each version to `buyer-panel/<name>.md`: 3 to 6 plain lines, exactly what a buyer would see. Use
-only claims the founder can deliver.
+If the founder has other versions to compare, write each to `buyer-panel/<name>.md` the same way as v1.
 
 ## Step 4: run it
 

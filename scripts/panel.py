@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Buyer panel: bookkeeping for a panel of simulated buyers. Standard library only.
 
+    python3 panel.py screen  --map map.json --version v1.md [--model sonnet] [--dir panel]   # wide first pass
     python3 panel.py init    --profile profile.json [--n 20] [--seed 7] [--dir panel]
     python3 panel.py run     --version v1.md [--model sonnet] [--concurrency 4] [--dir panel]
     python3 panel.py briefs  --version v1.md [--dir panel]     # fallback: one brief per buyer, for sub-agents
@@ -470,11 +471,108 @@ def handoff(d):
     return out
 
 
+# ── market map and screen: many buyer profiles, one quick isolated question each ──
+MEASURES = ("clear_problem", "budget", "market_size", "reach", "crowded")
+MAP_FIELDS = ("name", "size", "role", "need", "pays_today", "budget", "where", "built_from")
+LANDS = ("yes", "maybe", "no")
+MAP_MIN, MAP_MAX = 12, 20
+
+
+def validate_map(m, minimum=MAP_MIN):
+    rows = (m or {}).get("profiles")
+    if not isinstance(rows, list) or not (minimum <= len(rows) <= MAP_MAX):
+        raise PanelError("map needs %d to %d profiles, got %s" % (minimum, MAP_MAX, len(rows) if isinstance(rows, list) else 0))
+    for i, r in enumerate(rows, 1):
+        miss = [f for f in MAP_FIELDS if not str(r.get(f) or "").strip()]
+        miss += ["measures." + k for k in MEASURES if not str((r.get("measures") or {}).get(k) or "").strip()]
+        if miss:
+            raise PanelError("profile %d (%s) is missing: %s" % (i, r.get("name", "?"), ", ".join(miss)))
+    names = [r["name"] for r in rows]
+    if len(set(names)) != len(names):
+        raise PanelError("profile names must be unique")
+    return [dict(r, id="P%02d" % i) for i, r in enumerate(rows, 1)]
+
+
+def screen_schema():
+    return {"type": "object", "additionalProperties": False, "required": ["lands", "why", "would_need"],
+            "properties": {"lands": {"type": "string", "enum": list(LANDS)},
+                           "why": {"type": "string"}, "would_need": {"type": "string"}}}
+
+
+SCREEN_SYSTEM = """You are one real buyer of this type, seeing an offer for the first time: {who}
+Most offers don't land with most buyers. You are busy and fine without new vendors. Answer only as this buyer."""
+
+
+def screen_question(offer_text):
+    return ("The offer:\n\n%s\n\nWould this land with you: would you want to hear more, reply or book? "
+            "Answer lands (yes, maybe or no), why in under 20 words in your own voice, and would_need: the one "
+            "thing that would have to be true for you to say yes." % offer_text.strip())
+
+
+def screen_problem(a):
+    if not isinstance(a, dict):
+        return "not an object"
+    if a.get("lands") not in LANDS:
+        return "lands must be yes, maybe or no"
+    if not str(a.get("why") or "").strip():
+        return "missing why"
+    return None
+
+
+def screen(d, map_path, version_path, model="sonnet", concurrency=4, runner=_call, minimum=MAP_MIN):
+    rows = validate_map(_read(map_path), minimum)
+    v = _vname(version_path)
+    with open(version_path, encoding="utf-8") as fh:
+        offer_text = fh.read()
+    _write(os.path.join(d, "map.json"), {"profiles": rows})
+
+    def one(r):
+        who_txt = "%s. %s; %s decides. Needs: %s. Pays today: %s." % (r["name"], r["size"], r["role"], r["need"], r["pays_today"])
+        cmd = ["claude", "-p", "--safe-mode", "--model", model, "--no-session-persistence", "--tools", "",
+               "--output-format", "json", "--json-schema", json.dumps(screen_schema()),
+               "--system-prompt", SCREEN_SYSTEM.format(who=who_txt)]
+        try:
+            code, out, err = runner(cmd, screen_question(offer_text))
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return r, None, "%s: %s" % (type(e).__name__, e)
+        if code != 0:
+            return r, None, "exit %d: %s" % (code, (err or out).strip()[-200:])
+        try:
+            a = json.loads(out).get("structured_output")
+        except json.JSONDecodeError:
+            return r, None, "non-JSON output"
+        p = screen_problem(a)
+        return (r, a, None) if not p else (r, None, "bad answer: " + p)
+
+    results, failed = [], []
+    with cf.ThreadPoolExecutor(max(1, concurrency)) as ex:
+        for r, a, err in ex.map(one, rows):
+            if a:
+                results.append(dict(a, id=r["id"], name=r["name"]))
+            else:
+                failed.append((r["id"], err))
+    order = {"yes": 0, "maybe": 1, "no": 2}
+    results.sort(key=lambda x: (order[x["lands"]], x["id"]))
+    by_id = {r["id"]: r for r in rows}
+    head = ["id", "profile", "lands", "why", "would need"] + [k.replace("_", " ") for k in MEASURES]
+    body = [[x["id"], x["name"], x["lands"], x["why"], x["would_need"]] + [by_id[x["id"]]["measures"][k] for k in MEASURES]
+            for x in results]
+    c = Counter(x["lands"] for x in results)
+    md = "## Screen: %s, %d buyer profiles (simulated)\n\n**%d yes, %d maybe, %d no**%s\n\n%s" % (
+        v, len(rows), c["yes"], c["maybe"], c["no"],
+        (" · %d failed: %s" % (len(failed), ", ".join(i for i, _ in failed))) if failed else "", _table(head, body))
+    _write(os.path.join(d, "results", "screen-%s.json" % v), {"results": results, "failed": failed})
+    with open(os.path.join(d, "results", "screen-%s.md" % v), "w", encoding="utf-8") as fh:
+        fh.write(md + "\n")
+    return results, failed, md
+
+
 # ── CLI ─────────────────────────────────────────────────────────────────────────
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", default="panel")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("screen"); p.add_argument("--map", required=True); p.add_argument("--version", required=True); p.add_argument("--model", default="sonnet"); p.add_argument("--concurrency", type=int, default=4); p.add_argument("--min", type=int, default=MAP_MIN)
     p = sub.add_parser("init"); p.add_argument("--profile", required=True); p.add_argument("--n", type=int, default=20); p.add_argument("--seed", type=int, default=7)
     p = sub.add_parser("run"); p.add_argument("--version", required=True); p.add_argument("--model", default="sonnet"); p.add_argument("--concurrency", type=int, default=4)
     p = sub.add_parser("briefs"); p.add_argument("--version", required=True)
@@ -486,7 +584,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     d = args.dir
     try:
-        if args.cmd == "init":
+        if args.cmd == "screen":
+            results, failed, md = screen(d, args.map, args.version, args.model, args.concurrency, minimum=args.min)
+            print(md)
+            for cid, err in failed:
+                print("  %s: %s" % (cid, err))
+        elif args.cmd == "init":
             cards = init(d, args.profile, args.n, args.seed)
             print("dealt %d buyers (seed %d) into %s. Next: run --version <file>" % (len(cards), args.seed, d))
         elif args.cmd == "run":

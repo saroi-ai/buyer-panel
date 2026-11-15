@@ -137,5 +137,45 @@ class EndToEnd(unittest.TestCase):
         self.assertIn(os.path.abspath(os.path.join(self.d, "answers", "v1", "B01.json")), text)
 
 
+def map_rows(n):
+    m = {k: "words" for k in panel.MEASURES}
+    return {"profiles": [{"name": "Profile %d" % i, "size": "5 staff", "role": "owner", "need": "n", "pays_today": "p",
+                          "budget": "$100", "where": "forums", "built_from": "https://example.com", "measures": m}
+                         for i in range(n)]}
+
+
+class Screen(unittest.TestCase):
+    def test_map_needs_enough_profiles(self):
+        with self.assertRaises(panel.PanelError):
+            panel.validate_map(map_rows(4))
+        self.assertEqual(len(panel.validate_map(map_rows(12))), 12)
+        with self.assertRaises(panel.PanelError):
+            panel.validate_map(map_rows(21))
+
+    def test_map_needs_measures(self):
+        m = map_rows(12)
+        del m["profiles"][3]["measures"]["reach"]
+        with self.assertRaises(panel.PanelError):
+            panel.validate_map(m)
+
+    def test_screen_asks_each_profile_alone_and_sorts(self):
+        tmp = tempfile.mkdtemp()
+        mp, vp = os.path.join(tmp, "map.json"), os.path.join(tmp, "v1.md")
+        json.dump(map_rows(12), open(mp, "w"))
+        open(vp, "w").write("Offer")
+        lands = iter(["no", "yes", "maybe"] * 4)
+        seen = []
+
+        def run(cmd, stdin):
+            assert cmd[cmd.index("--tools") + 1] == "" and "--safe-mode" in cmd
+            seen.append(cmd[cmd.index("--system-prompt") + 1])
+            return 0, json.dumps({"structured_output": {"lands": next(lands), "why": "w", "would_need": "x"}}), ""
+        res, failed, md = panel.screen(os.path.join(tmp, "bp"), mp, vp, runner=run, concurrency=1)
+        self.assertEqual((len(res), failed), (12, []))
+        self.assertEqual(len(set(seen)), 12)
+        self.assertEqual(res[0]["lands"], "yes")
+        self.assertIn("**4 yes, 4 maybe, 4 no**", md)
+
+
 if __name__ == "__main__":
     unittest.main()
