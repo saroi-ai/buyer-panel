@@ -1,6 +1,10 @@
 # buyer-panel
 
-A Claude Code skill that tests an offer on 20 simulated buyers before you spend money on it.
+A Claude Code skill that tests an idea, product or service on 20 simulated buyers before you spend money on it.
+
+**Start:** install it (below), open a new Claude Code session, type `/buyer-panel`, and give it your idea,
+or a product or service you have or are thinking of launching. It asks a few questions and takes about 15
+minutes.
 
 What makes it different from other "fake customer" prompts:
 

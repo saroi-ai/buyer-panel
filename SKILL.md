@@ -1,14 +1,14 @@
 ---
 name: buyer-panel
 description: >-
-  Test an offer on 20 simulated buyers before spending money on it, built from what real buyers write
-  online, not from guesses. Researches how these buyers pay today and what rivals charge, builds the panel
-  from real quotes, asks each buyer separately, and walks a money ladder (would you pay or switch, how, how
-  often, how much, who signs). Then fixes the top objection and re-tests on the same buyers. Best for
-  services and software sold to businesses, comparing 2-3 pitches before a cold campaign, pricing a
-  service, and "why don't my emails get replies". Use when someone asks "would people pay for this",
-  "test this on customers", "simulate buyers", "fake customers", "validate demand", "which pitch is better",
-  "how should I price this", or "why is nobody buying".
+  To start, type /buyer-panel and give it an idea, or a product or service you have or are thinking of
+  launching. It tests it on 20 simulated buyers built from what real buyers write online: researches how
+  they pay today and what rivals charge, asks each buyer separately, and walks a money ladder (would you
+  pay or switch, how, how often, how much, who signs). Then it fixes the top objection and re-tests on the
+  same buyers. Takes about 15 minutes. Best for services and software sold to businesses, comparing 2-3
+  pitches, pricing, and "why don't my emails get replies". Use when someone asks "would people pay for
+  this", "test this on customers", "simulate buyers", "fake customers", "validate demand", "which pitch is
+  better", "how should I price this", or "why is nobody buying".
 argument-hint: "[optional: your idea, product or service, or its website]"
 ---
 
