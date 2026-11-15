@@ -3,15 +3,17 @@
 A Claude Code skill that tests an idea, product or service on 20 simulated buyers before you spend money on it.
 
 **Start:** install it (below), open a new Claude Code session, type `/buyer-panel`, and give it your idea,
-or a product or service you have or are thinking of launching. It asks a few questions and takes about 20
-minutes.
+or a product or service you have or are thinking of launching. It asks a few questions and takes about an
+hour, most of it building the company list.
 
 What makes it different from other "fake customer" prompts:
 
 - **Research first.** It finds how your buyers handle and pay for the job today, what rivals charge (from
   their pricing pages), and what buyers say in their own words, with links.
-- **The whole market first.** It maps 12 to 20 kinds of buyers from the research, screens each one with your
-  offer, and recommends the 2 to 4 worth testing in depth. You pick.
+- **The whole market first, from real companies.** It lists 200+ real companies that could buy, judges each
+  one from its own site (fit / maybe / no, with the reason and a link), groups the fits by industry, niche
+  and size, and turns the groups into 12 to 20 buyer profiles. It screens each profile with your offer and
+  recommends the 2 to 4 worth testing in depth. You pick.
 - **Buyers built from that research**, each shown a real quote, with a fixed share of people who are happy
   with what they have.
 - **Each buyer answers alone**: a separate headless Claude call with no tools, no files, no memory of the

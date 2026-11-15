@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Buyer panel: bookkeeping for a panel of simulated buyers. Standard library only.
 
+    python3 panel.py companies --list companies.csv [--min 200] [--dir panel]  # check the long list
+    python3 panel.py clusters  --list companies.csv [--dir panel]               # group the fits
     python3 panel.py screen  --map map.json --version v1.md [--model sonnet] [--dir panel]   # wide first pass
     python3 panel.py init    --profile profile.json [--n 20] [--seed 7] [--dir panel]
     python3 panel.py run     --version v1.md [--model sonnet] [--concurrency 4] [--dir panel]
@@ -19,6 +21,8 @@ real people do, and they are weak on HOW people pay. Confirm anything that matte
 
 import argparse
 import concurrent.futures as cf
+import csv
+import re
 import json
 import os
 import random
@@ -63,6 +67,12 @@ def _write(path, obj):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(obj, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
+
+
+def _write_text(path, text):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text + "\n")
 
 
 def _vname(version):
@@ -471,22 +481,121 @@ def handoff(d):
     return out
 
 
+# ── long list: 200+ real companies, each judged one by one, then grouped ─────────
+COMPANY_FIELDS = ("name", "website", "industry", "niche", "size_band", "size_evidence", "decides", "source",
+                  "fit", "fit_reason", "evidence_url")
+SIZE_BANDS = ("solo", "2-10", "11-50", "51-200", "201-1000", "1000+", "unknown")
+FITS = ("fit", "maybe", "no")
+LIST_MIN = 200
+CLUSTER_MIN = 3  # a group needs at least this many real companies to become a buyer profile
+
+
+def _domain(url):
+    u = re.sub(r"^[a-z]+://", "", str(url or "").strip().lower())
+    return u.split("/")[0].removeprefix("www.")
+
+
+def load_companies(path, minimum=LIST_MIN):
+    try:
+        with open(path, encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+    except FileNotFoundError:
+        raise PanelError("no such file: %s" % path)
+    if rows and set(COMPANY_FIELDS) - set(rows[0]):
+        raise PanelError("columns missing: %s" % ", ".join(sorted(set(COMPANY_FIELDS) - set(rows[0]))))
+    problems, seen = [], {}
+    for i, r in enumerate(rows, 2):
+        r = {k: (r.get(k) or "").strip() for k in COMPANY_FIELDS}
+        rows[i - 2] = r
+        tag = "row %d (%s)" % (i, r["name"] or "?")
+        for f in ("name", "website", "industry", "source", "fit_reason"):
+            if not r[f]:
+                problems.append("%s: no %s" % (tag, f))
+        if r["size_band"] not in SIZE_BANDS:
+            problems.append("%s: size_band must be one of %s" % (tag, ", ".join(SIZE_BANDS)))
+        if r["fit"] not in FITS:
+            problems.append("%s: fit must be fit, maybe or no" % tag)
+        if r["fit"] in ("fit", "maybe") and not r["evidence_url"]:
+            problems.append("%s: a fit or maybe needs evidence_url (the page that shows it)" % tag)
+        dom = _domain(r["website"])
+        if dom in seen:
+            problems.append("%s: same website as row %d" % (tag, seen[dom]))
+        seen.setdefault(dom, i)
+    if problems:
+        raise PanelError("%d problems in the list:\n  " % len(problems) + "\n  ".join(problems[:25]))
+    if len(rows) < minimum:
+        raise PanelError("the long list has %d companies; it needs at least %d. Find more, or pass --min with the "
+                         "reason the market is smaller" % (len(rows), minimum))
+    return rows
+
+
+def companies_md(rows):
+    c = Counter(r["fit"] for r in rows)
+    by_ind = Counter((r["industry"], r["fit"]) for r in rows)
+    inds = sorted({r["industry"] for r in rows}, key=lambda x: -sum(by_ind[(x, f)] for f in FITS))
+    body = [[ind, by_ind[(ind, "fit")], by_ind[(ind, "maybe")], by_ind[(ind, "no")]] for ind in inds]
+    src = Counter(r["source"].split(":")[0].strip() for r in rows)
+    return ("## Long list: %d companies, %d fit, %d maybe, %d no\n\n%s\n\nWhere they came from: %s" % (
+        len(rows), c["fit"], c["maybe"], c["no"], _table(["industry", "fit", "maybe", "no"], body),
+        ", ".join("%s %d" % kv for kv in src.most_common(8))))
+
+
+def clusters(rows, minimum=CLUSTER_MIN):
+    """Group fits and maybes by industry, niche and size. Groups under `minimum` are listed apart."""
+    groups = {}
+    for r in rows:
+        if r["fit"] == "no":
+            continue
+        key = (r["industry"], r["niche"] or "general", r["size_band"])
+        groups.setdefault(key, []).append(r)
+    out = []
+    for (ind, niche, size), rs in groups.items():
+        out.append({"cluster": "%s / %s / %s" % (ind, niche, size), "industry": ind, "niche": niche, "size_band": size,
+                    "companies": len(rs), "fit": sum(r["fit"] == "fit" for r in rs),
+                    "maybe": sum(r["fit"] == "maybe" for r in rs),
+                    "decides": Counter(r["decides"] for r in rs if r["decides"]).most_common(1)[0][0] if any(r["decides"] for r in rs) else "",
+                    "examples": [r["name"] for r in rs[:4]]})
+    out.sort(key=lambda g: (-g["fit"], -g["companies"], g["cluster"]))
+    big = [g for g in out if g["companies"] >= minimum]
+    small = [g for g in out if g["companies"] < minimum]
+    return big, small
+
+
+def clusters_md(big, small, minimum=CLUSTER_MIN):
+    head = ["cluster (industry / niche / size)", "companies", "fit", "maybe", "who decides", "examples"]
+    rows = [[g["cluster"], g["companies"], g["fit"], g["maybe"], g["decides"], ", ".join(g["examples"])] for g in big]
+    md = "## Clusters with %d+ companies: %d\n\n%s" % (minimum, len(big), _table(head, rows))
+    if small:
+        md += "\n\nSmaller groups (merge into a neighbour or leave out, and say which): " + "; ".join(
+            "%s (%d)" % (g["cluster"], g["companies"]) for g in small)
+    return md
+
+
 # ── market map and screen: many buyer profiles, one quick isolated question each ──
 MEASURES = ("clear_problem", "budget", "market_size", "reach", "crowded")
-MAP_FIELDS = ("name", "size", "role", "need", "pays_today", "budget", "where", "built_from")
+MAP_FIELDS = ("name", "cluster", "size", "role", "need", "pays_today", "budget", "where", "built_from")
 LANDS = ("yes", "maybe", "no")
 MAP_MIN, MAP_MAX = 12, 20
 
 
-def validate_map(m, minimum=MAP_MIN):
+def validate_map(m, minimum=MAP_MIN, companies=None):
     rows = (m or {}).get("profiles")
     if not isinstance(rows, list) or not (minimum <= len(rows) <= MAP_MAX):
         raise PanelError("map needs %d to %d profiles, got %s" % (minimum, MAP_MAX, len(rows) if isinstance(rows, list) else 0))
     for i, r in enumerate(rows, 1):
         miss = [f for f in MAP_FIELDS if not str(r.get(f) or "").strip()]
         miss += ["measures." + k for k in MEASURES if not str((r.get("measures") or {}).get(k) or "").strip()]
+        if not isinstance(r.get("companies"), int) or r.get("companies", 0) < 1:
+            miss.append("companies (how many on the long list)")
+        if not isinstance(r.get("examples"), list) or not r.get("examples"):
+            miss.append("examples (real companies from the long list)")
         if miss:
             raise PanelError("profile %d (%s) is missing: %s" % (i, r.get("name", "?"), ", ".join(miss)))
+        if companies is not None:
+            known = {c["name"].lower() for c in companies}
+            stray = [e for e in r["examples"] if str(e).lower() not in known]
+            if stray:
+                raise PanelError("profile %d (%s): examples not on the long list: %s" % (i, r["name"], ", ".join(stray)))
     names = [r["name"] for r in rows]
     if len(set(names)) != len(names):
         raise PanelError("profile names must be unique")
@@ -519,8 +628,8 @@ def screen_problem(a):
     return None
 
 
-def screen(d, map_path, version_path, model="sonnet", concurrency=4, runner=_call, minimum=MAP_MIN):
-    rows = validate_map(_read(map_path), minimum)
+def screen(d, map_path, version_path, model="sonnet", concurrency=4, runner=_call, minimum=MAP_MIN, list_path=None):
+    rows = validate_map(_read(map_path), minimum, load_companies(list_path, 0) if list_path else None)
     v = _vname(version_path)
     with open(version_path, encoding="utf-8") as fh:
         offer_text = fh.read()
@@ -554,8 +663,8 @@ def screen(d, map_path, version_path, model="sonnet", concurrency=4, runner=_cal
     order = {"yes": 0, "maybe": 1, "no": 2}
     results.sort(key=lambda x: (order[x["lands"]], x["id"]))
     by_id = {r["id"]: r for r in rows}
-    head = ["id", "profile", "lands", "why", "would need"] + [k.replace("_", " ") for k in MEASURES]
-    body = [[x["id"], x["name"], x["lands"], x["why"], x["would_need"]] + [by_id[x["id"]]["measures"][k] for k in MEASURES]
+    head = ["id", "profile", "companies", "lands", "why", "would need"] + [k.replace("_", " ") for k in MEASURES]
+    body = [[x["id"], x["name"], by_id[x["id"]]["companies"], x["lands"], x["why"], x["would_need"]] + [by_id[x["id"]]["measures"][k] for k in MEASURES]
             for x in results]
     c = Counter(x["lands"] for x in results)
     md = "## Screen: %s, %d buyer profiles (simulated)\n\n**%d yes, %d maybe, %d no**%s\n\n%s" % (
@@ -572,7 +681,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", default="panel")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("screen"); p.add_argument("--map", required=True); p.add_argument("--version", required=True); p.add_argument("--model", default="sonnet"); p.add_argument("--concurrency", type=int, default=4); p.add_argument("--min", type=int, default=MAP_MIN)
+    p = sub.add_parser("companies"); p.add_argument("--list", required=True); p.add_argument("--min", type=int, default=LIST_MIN)
+    p = sub.add_parser("clusters"); p.add_argument("--list", required=True); p.add_argument("--cluster-min", type=int, default=CLUSTER_MIN)
+    p = sub.add_parser("screen"); p.add_argument("--list", default=None); p.add_argument("--map", required=True); p.add_argument("--version", required=True); p.add_argument("--model", default="sonnet"); p.add_argument("--concurrency", type=int, default=4); p.add_argument("--min", type=int, default=MAP_MIN)
     p = sub.add_parser("init"); p.add_argument("--profile", required=True); p.add_argument("--n", type=int, default=20); p.add_argument("--seed", type=int, default=7)
     p = sub.add_parser("run"); p.add_argument("--version", required=True); p.add_argument("--model", default="sonnet"); p.add_argument("--concurrency", type=int, default=4)
     p = sub.add_parser("briefs"); p.add_argument("--version", required=True)
@@ -584,8 +695,19 @@ def main(argv=None):
     args = ap.parse_args(argv)
     d = args.dir
     try:
-        if args.cmd == "screen":
-            results, failed, md = screen(d, args.map, args.version, args.model, args.concurrency, minimum=args.min)
+        if args.cmd == "companies":
+            md = companies_md(load_companies(args.list, args.min))
+            _write_text(os.path.join(d, "results", "companies.md"), md)
+            print(md)
+        elif args.cmd == "clusters":
+            big, small = clusters(load_companies(args.list, 0), args.cluster_min)
+            md = clusters_md(big, small, args.cluster_min)
+            _write(os.path.join(d, "results", "clusters.json"), {"clusters": big, "small": small})
+            _write_text(os.path.join(d, "results", "clusters.md"), md)
+            print(md)
+        elif args.cmd == "screen":
+            results, failed, md = screen(d, args.map, args.version, args.model, args.concurrency, minimum=args.min,
+                                         list_path=args.list)
             print(md)
             for cid, err in failed:
                 print("  %s: %s" % (cid, err))
