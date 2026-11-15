@@ -2,6 +2,10 @@
 
 Install an older version with `git clone --branch v0.2.0 https://github.com/saroi-ai/buyer-panel`.
 
+## 0.8.0 — 2026-11-15
+- The goal is to find what works for the buyers, not polish the current offer: invent new offers from each round's feedback, test them head-to-head with pitch-test, then check would-pay here.
+- Warns that offers with nothing up front look strong with simulated buyers because yes costs them nothing.
+
 ## 0.7.0 — 2026-11-15
 - `status`: keep improving the pitch until two rewrites stop moving would-pay, then names the buyer groups to test with real buyers.
 - Warns when buyers repeat the quote they were shown, and tells buyers not to repeat it.

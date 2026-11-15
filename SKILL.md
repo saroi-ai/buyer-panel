@@ -188,9 +188,17 @@ it, file it with `PANEL save --version v1 --id B07` and the JSON on stdin. Never
 
 ## Step 6: fix the top objection and re-test
 
-Offer to fix the biggest theme. Write `v2.md` that answers it. **Ask the founder before adding any claim**
-(a guarantee, insurance, a price, references): a version that promises what the business can't do tests
-nothing. Then:
+Your job is to find what works for these buyers, not to polish the founder's current offer. Write `v2.md` that
+answers the biggest theme, and keep generating new versions from each round's feedback. Two kinds of change:
+
+- **Offers** (price, size, scope, guarantee, payment model, channel, who it's for): invent freely from the
+  objections and the price test, even ones the founder doesn't sell yet. Label each one "new offer: you'd
+  have to agree to deliver this" when you report it.
+- **Facts about the past** (results, customers, case studies, proof numbers): never invent. Ask the founder.
+
+Compare offers head-to-head with `/pitch-test` (kind `offer`), then run the winners here to see who would pay.
+An offer that asks for no money up front will look strong with simulated buyers, because saying yes costs
+them nothing; weigh it against an offer that asks for money and say so. Then:
 
 ```bash
 PANEL run --version buyer-panel/v2.md
