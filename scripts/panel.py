@@ -10,6 +10,7 @@
     python3 panel.py tally   --version v1 [--dir panel]
     python3 panel.py compare --a v1 --b v2 [--dir panel]
     python3 panel.py handoff [--dir panel]
+    python3 panel.py status  [--dir panel]                      # keep improving, or test with real buyers now
     python3 panel.py stage   --name first_look [--dir panel]   # run record: timing, rating, version
     python3 panel.py rate    --score 1-5 [--note "..."] [--dir panel]
     python3 panel.py summary DIR [DIR ...]                      # compare runs by skill version
@@ -196,7 +197,8 @@ How to answer:
 - Most people buy nothing they see. Saying no or ignoring it is the normal outcome; say yes only if you, with your money and your week, would pay.
 - Nobody who made this will read your answer. Do not be polite, encouraging or constructive for their sake.
 - Judge only what is written. Missing information counts against the offer. Do not invent facts about it.
-- Answer about how YOU would really pay, given how you pay for this job today. Do not pick the option that sounds most sensible on paper."""
+- Answer about how YOU would really pay, given how you pay for this job today. Do not pick the option that sounds most sensible on paper.
+- The quote from someone like you is background on how people like you talk. Do not repeat it or its numbers; answer from your own situation."""
 
 
 def who(card, profile):
@@ -367,6 +369,20 @@ def collect(d, version):
     return cards, rows
 
 
+def echoes(text, quote, n=4):
+    """True if `text` repeats the quote the buyer was shown: a shared run of n words, or a shared number."""
+    import re as _re
+    if not text or not quote:
+        return False
+    tw = _re.findall(r"[a-z0-9$%]+", text.lower())
+    qw = _re.findall(r"[a-z0-9$%]+", quote.lower())
+    nums = {w for w in qw if any(ch.isdigit() for ch in w)}
+    if nums & set(tw):
+        return True
+    grams = {tuple(qw[i:i + n]) for i in range(len(qw) - n + 1)}
+    return any(tuple(tw[i:i + n]) in grams for i in range(len(tw) - n + 1))
+
+
 def _median(xs):
     xs = [x for x in xs if isinstance(x, (int, float))]
     return statistics.median(xs) if xs else None
@@ -423,6 +439,8 @@ def summarize(d, version):
         "who_signs": [a["who_signs"] for _, a in payers],
         "commitment": [a["longest_commitment"] for _, a in payers],
         "pay_more_if": [a["pay_more_if"] for _, a in payers if a["pay_more_if"] not in ("", "none")],
+        "echoes": sum(echoes(" ".join([a["reason"], a["objection"], a["would_change_mind"]]), c.get("said", ""))
+                      for c, a in rows),
     }
 
 
@@ -440,6 +458,9 @@ def tally_md(s):
            "", "Question asked: %s" % s["first_question"], "",
            "Simulated buyers, not customers. They say yes more than real people and lean toward the lowest-commitment "
            "way to pay. Read this for objections and wording; confirm money questions with real buyers.", ""]
+    if s.get("echoes", 0) >= max(2, n // 10):
+        out += ["Warning: %d of %d answers repeat the quote the buyer was shown. Their reasons may echo the quote "
+                "rather than their own view; weigh them less." % (s["echoes"], n), ""]
     out += ["## By segment", ""] + _table(["segment", "would pay", "no"], [
         (k, v.get("yes", 0), v.get("no", 0)) for k, v in s["by_segment"].items()]) + [""]
     out += ["## By attitude", ""] + _table(["attitude", "would pay", "no"], [
@@ -505,6 +526,50 @@ def handoff(d):
     _write(os.path.join(d, "handoff.json"), out)
     return out
 
+
+
+# ── the loop: keep improving the pitch until it stops moving, then say which buyers to test for real ──
+def versions_run(d):
+    rdir = os.path.join(d, "results")
+    names = [f[:-5] for f in os.listdir(rdir) if f.endswith(".json") and not f.startswith("screen-")] if os.path.isdir(rdir) else []
+    vdir = os.path.join(d, "versions")
+    order = {f[:-5]: os.path.getmtime(os.path.join(vdir, f)) for f in os.listdir(vdir)} if os.path.isdir(vdir) else {}
+    return sorted(names, key=lambda v: order.get(v, 0))
+
+
+def status(d):
+    vs = versions_run(d)
+    if not vs:
+        return {"decision": "start", "say": "No version tallied yet."}
+    ss = [_read(os.path.join(d, "results", v + ".json")) for v in vs]
+    yes = [s["yes"] for s in ss]
+    segs = {}
+    for s in ss:
+        for g, c in s["by_segment"].items():
+            segs.setdefault(g, []).append(c.get("yes", 0))
+    last = ss[-1]
+    if len(ss) >= 3 and yes[-1] - yes[-2] < 2 and yes[-2] - yes[-3] < 2:
+        decision, say = "test_real", "Two rewrites in a row moved would-pay by less than 2. Simulated buyers have told you what they can; test with real buyers."
+    elif len(ss) >= 4:
+        decision, say = "test_real", "Four versions tested. Stop rewriting; test the best version with real buyers."
+    else:
+        decision, say = "keep_going", "Fix the top objection to %s (ask the founder before adding any claim) and run the next version." % vs[-1]
+    ranked = sorted(last["by_segment"].items(), key=lambda kv: -kv[1].get("yes", 0))
+    return {"decision": decision, "say": say, "versions": vs, "yes": yes, "by_segment": segs,
+            "best_groups": [g for g, c in ranked[:2] if c.get("yes", 0) > 0]}
+
+
+def status_md(st):
+    if st["decision"] == "start":
+        return st["say"]
+    rows = [(g,) + tuple(v) for g, v in st["by_segment"].items()]
+    out = ["## %s" % st["decision"].replace("_", " "), "",
+           "Would pay, by version: " + " → ".join("%s %d" % kv for kv in zip(st["versions"], st["yes"])), ""]
+    out += _table(["buyer group"] + st["versions"], rows) + ["", st["say"]]
+    if st["best_groups"]:
+        out += ["", "Buyer groups to test first with real buyers: " + "; ".join(st["best_groups"]) +
+                ". Confidence: Low (simulated only)."]
+    return "\n".join(out)
 
 # ── run record: version, timing, results, rating (local only) ───────────────────
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -668,6 +733,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", default="panel")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
     p = sub.add_parser("stage"); p.add_argument("--name", required=True)
     p = sub.add_parser("rate"); p.add_argument("--score", type=int, required=True); p.add_argument("--note", default="")
     p = sub.add_parser("summary"); p.add_argument("dirs", nargs="+")
@@ -683,9 +749,11 @@ def main(argv=None):
     args = ap.parse_args(argv)
     d = args.dir
     try:
-        if args.cmd == "stage":
+        if args.cmd == "status":
+            print(status_md(status(d)))
+        elif args.cmd == "stage":
             stage(d, args.name)
-            print("noted %s" % args.name)
+            rec = run_record(d); st = rec["stages"]; print("noted %s (%d min since start)" % (args.name, (max(st.values()) - min(st.values())) // 60))
         elif args.cmd == "rate":
             rate(d, args.score, args.note)
             print("rated %d" % args.score)

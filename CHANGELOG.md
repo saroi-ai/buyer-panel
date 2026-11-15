@@ -2,6 +2,11 @@
 
 Install an older version with `git clone --branch v0.2.0 https://github.com/saroi-ai/buyer-panel`.
 
+## 0.7.0 — 2026-11-15
+- `status`: keep improving the pitch until two rewrites stop moving would-pay, then names the buyer groups to test with real buyers.
+- Warns when buyers repeat the quote they were shown, and tells buyers not to repeat it.
+- The run is timed from before the first message.
+
 ## 0.6.0 — 2026-11-15
 - Found in the first real run (Saroi Demand): the screen let buyers say "maybe" and all 12 profiles did, so
   it could not rank them. The screen is now yes/no ("would you act this week?"); with forced yes/no 3 of 12

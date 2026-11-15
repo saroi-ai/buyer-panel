@@ -31,6 +31,9 @@ printed for this skill. Everything is written under `buyer-panel/` in the curren
 
 ## Step 0: welcome, then four questions
 
+Before your first message, run `PANEL stage --name start` so the run record times the whole run, not just
+the slow part.
+
 If `$ARGUMENTS` is empty, open with this, in your own words, short:
 
 > Give me an idea, or a product or service you already have or are thinking of launching. I'll test it on
@@ -58,7 +61,7 @@ write down what a visitor actually sees: headline, offer, price, call to action.
 
 ## Step 1: research first (the part the other skills skip)
 
-Run `PANEL stage --name start`. Spend about ten minutes with web search and fetch (skip what a deep
+Spend about ten minutes with web search and fetch (skip what a deep
 research report or buyer-list already covers). Write `buyer-panel/research.md`, every line with a link.
 
 - **How these buyers do and pay for the job today.** Staff (and roughly what they cost), freelancers,
@@ -195,7 +198,16 @@ PANEL compare --a v1 --b v2
 ```
 
 Same seed, same buyers, so the difference is the change. Report the change in would pay / free trial / no and the
-objections to v2: that is the next layer. Two rounds is usually enough.
+objections to v2: that is the next layer. Then:
+
+```bash
+PANEL status
+```
+
+It shows would-pay by version and by buyer group, and says **keep going** (fix the next objection, asking the
+founder before any new claim and for any new input) or **test with real buyers** (two rewrites in a row moved
+would-pay by less than 2, or 4 versions done). It names the buyer groups to test first. A group the screen
+dropped can still come out ahead here; say so when it happens.
 
 ## Step 7: what this can't tell you, and the next step
 

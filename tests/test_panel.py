@@ -106,11 +106,15 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("1 would take the free trial", md)
         a2 = [answer(answer="yes", pay_model="per_use", cadence="monthly", bargain=12, too_expensive=30)] * 2 + [answer()] * 2
         panel.run(self.d, self.v2, runner=fake_runner(a2), concurrency=1)
+        panel.tally(self.d, "v2")
+        st = panel.status(self.d)
+        self.assertEqual((st["decision"], st["yes"]), ("keep_going", [0, 2]))
+        self.assertTrue(panel.echoes("my 170-email experience", "I sent 170 cold emails"))
         c = panel.compare_md(panel.summarize(self.d, "v1"), panel.summarize(self.d, "v2"))
         self.assertIn("| yes | 0 | 2 | +2 |", c)
         h = panel.handoff(self.d)
         self.assertEqual(set(h["versions"]), {"v1", "v2"})
-        self.assertEqual(set(h["results"]), {"v1"})
+        self.assertEqual(set(h["results"]), {"v1", "v2"})
 
     def test_a_failed_buyer_is_reported_not_invented(self):
         def broken(cmd, stdin):
