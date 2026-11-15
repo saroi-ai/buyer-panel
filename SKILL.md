@@ -9,7 +9,7 @@ description: >-
   service, and "why don't my emails get replies". Use when someone asks "would people pay for this",
   "test this on customers", "simulate buyers", "fake customers", "validate demand", "which pitch is better",
   "how should I price this", or "why is nobody buying".
-argument-hint: "[optional: website or one-line idea]"
+argument-hint: "[optional: your idea, product or service, or its website]"
 ---
 
 # buyer-panel
@@ -32,16 +32,18 @@ printed for this skill. Everything is written under `buyer-panel/` in the curren
 
 If `$ARGUMENTS` is empty, open with this, in your own words, short:
 
-> I'll test your offer on 20 simulated buyers built from what real buyers say online. First I research how
-> they pay today and what rivals charge, then each buyer answers alone: would they pay or switch, how, how
-> much, and what would change their mind. Takes about 15 minutes. To start:
+> Give me an idea, or a product or service you already have or are thinking of launching. I'll test it on
+> 20 simulated buyers built from what real buyers say online: first I research how they pay today and what
+> rivals charge, then each buyer answers alone (would they pay or switch, how, how much, what would change
+> their mind). Takes about 15 minutes.
 
 Then ask the four questions below as a numbered list, and wait. If they gave a website or idea already,
 skip the welcome and ask only what is still missing.
 
 Ask only what you can't find yourself, in one message:
 
-1. What do you sell? (a website, or one plain sentence)
+1. What's the idea, product or service? (a website, or one plain sentence; it's fine if it doesn't exist
+   yet)
 2. Who is it for? (role and size of business, or kind of person)
 3. Do you have a price? (if yes, the exact price and unit)
 4. What will you decide with this? (for example "which of two emails to send", "whether to keep per-task

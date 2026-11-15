@@ -28,8 +28,8 @@ npx skills add saroi-ai/buyer-panel
 
 Or without npm: `git clone https://github.com/saroi-ai/buyer-panel ~/.claude/skills/buyer-panel`
 
-Then in Claude Code type `/buyer-panel`. It explains what it does and asks for your website (or a one-line
-idea), who it's for, your price if you have one, and what you'll decide with the answer.
+Then in Claude Code type `/buyer-panel`. It asks for an idea, or a product or service you have or are thinking of launching (a website or one
+line), who it is for, your price if you have one, and what you will decide with the answer.
 
 Needs Python 3.9+ and the `claude` CLI logged in. On a Claude subscription the panel uses your plan; with
 an API key, 20 buyers on Sonnet cost about $0.20.
