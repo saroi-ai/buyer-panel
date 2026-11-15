@@ -22,7 +22,8 @@ PROFILE = {
 def answer(**over):
     a = {"pays_today": "a CSR", "answer": "no", "try_free": "no", "reason": "r", "objection": "o", "would_change_mind": "w",
          "pay_model": "none", "pay_model_why": "", "cadence": "none", "who_signs": "none",
-         "longest_commitment": "none", "fair_price": None, "walk_away_price": None, "pay_more_if": "none"}
+         "longest_commitment": "none", "too_cheap": None, "bargain": None, "getting_expensive": None,
+         "too_expensive": None, "pay_more_if": "none"}
     a.update(over)
     return a
 
@@ -77,7 +78,7 @@ class Ladder(unittest.TestCase):
         self.assertIsNotNone(panel.answer_problem(answer(answer="maybe")))
         self.assertIsNotNone(panel.answer_problem(answer(try_free="perhaps")))
         self.assertIsNotNone(panel.answer_problem(answer(pay_model="barter")))
-        self.assertIsNotNone(panel.answer_problem(answer(fair_price="12")))
+        self.assertIsNotNone(panel.answer_problem(answer(bargain="12")))
         self.assertIsNotNone(panel.answer_problem({"answer": "no"}))
 
 
@@ -94,8 +95,8 @@ class EndToEnd(unittest.TestCase):
         open(self.v2, "w").write("Offer two")
 
     def test_run_tally_compare_handoff(self):
-        a1 = [answer(), answer(), answer(try_free="yes", pay_model="hourly", cadence="monthly", fair_price=10,
-                                        walk_away_price=20), answer()]
+        a1 = [answer(), answer(), answer(try_free="yes", pay_model="hourly", cadence="monthly", bargain=10,
+                                        too_expensive=20), answer()]
         todo, failed, cost = panel.run(self.d, self.v1, runner=fake_runner(a1), concurrency=1)
         self.assertEqual((todo, failed), (4, []))
         s, md = panel.tally(self.d, "v1")
@@ -103,7 +104,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(s["pay_model"], {"hourly": 1})
         self.assertIn("0 of 4 would pay this month", md)
         self.assertIn("1 would take the free trial", md)
-        a2 = [answer(answer="yes", pay_model="per_use", cadence="monthly", fair_price=12, walk_away_price=30)] * 2 + [answer()] * 2
+        a2 = [answer(answer="yes", pay_model="per_use", cadence="monthly", bargain=12, too_expensive=30)] * 2 + [answer()] * 2
         panel.run(self.d, self.v2, runner=fake_runner(a2), concurrency=1)
         c = panel.compare_md(panel.summarize(self.d, "v1"), panel.summarize(self.d, "v2"))
         self.assertIn("| yes | 0 | 2 | +2 |", c)
@@ -177,6 +178,15 @@ class Screen(unittest.TestCase):
         self.assertEqual(res[0]["lands"], "yes")
         self.assertIn("**4 yes, 4 maybe, 4 no**", md)
 
+
+
+class PriceTest(unittest.TestCase):
+    def test_range_from_four_questions(self):
+        rows = [answer(too_cheap=5, bargain=10, getting_expensive=20, too_expensive=30)] * 6
+        r = panel.price_range(rows)
+        self.assertEqual((r["low"], r["high"], r["buyers"]), (10, 20, 6))
+        self.assertIsNone(panel.price_range(rows[:3]))
+        self.assertIn("too_expensive", panel.question(PROFILE, "offer"))
 
 
 class RunRecord(unittest.TestCase):

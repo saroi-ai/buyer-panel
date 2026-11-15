@@ -2,6 +2,11 @@
 
 Install an older version with `git clone --branch v0.2.0 https://github.com/saroi-ai/buyer-panel`.
 
+## 0.5.0 — 2026-11-15
+- Four-question price test for every buyer (too cheap, bargain, getting expensive, too expensive),
+  with medians and an acceptable range. Replaces the single fair / walk-away price.
+- Hooks, message angles and asks are tested head-to-head in the new `pitch-test` skill.
+
 ## 0.4.0 — 2026-11-15
 - Buyer groups come from `/buyer-list` (deep research, 200+ companies, checked and grouped) or a deep
   research report; the panel no longer builds the company list itself.

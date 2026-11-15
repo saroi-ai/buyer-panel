@@ -39,7 +39,9 @@ PAY_MODELS = ("per_use", "monthly_subscription", "monthly_block", "named_person_
               "one_time_project", "percent_of_results", "yearly_contract", "none")
 CADENCES = ("one_time", "monthly", "seasonal", "yearly", "none")
 FIELDS = ("pays_today", "answer", "try_free", "reason", "objection", "would_change_mind", "pay_model", "pay_model_why",
-          "cadence", "who_signs", "longest_commitment", "fair_price", "walk_away_price", "pay_more_if")
+          "cadence", "who_signs", "longest_commitment", "too_cheap", "bargain", "getting_expensive", "too_expensive",
+          "pay_more_if")
+PRICES = ("too_cheap", "bargain", "getting_expensive", "too_expensive")
 NAMES = ["Maya", "Jordan", "Priya", "Marcus", "Sofia", "Ethan", "Aisha", "Liam", "Chloe", "Daniel", "Nadia",
          "Owen", "Grace", "Ravi", "Emma", "Kenji", "Zoe", "Luca", "Hana", "Noah", "Fatima", "Caleb", "Isla",
          "Mateo", "Leah", "Omar", "Ava", "Theo", "Mei", "Jonah", "Sara", "Diego", "Ruby", "Kofi", "Nora",
@@ -181,7 +183,7 @@ def schema():
                   "try_free": {"type": "string", "enum": list(TRY_FREE)},
                   "pay_model": {"type": "string", "enum": list(PAY_MODELS)},
                   "cadence": {"type": "string", "enum": list(CADENCES)},
-                  "fair_price": num, "walk_away_price": num})
+                  **{k: num for k in PRICES}})
     return {"type": "object", "properties": props, "required": list(FIELDS), "additionalProperties": False}
 
 
@@ -218,7 +220,7 @@ def question(profile, offer_text):
 </offer>
 
 Answer in this order. Each step decides the next. There is no "maybe": if you would not pay this month with your own money, the answer is no.
-If you answer no AND would not take a free trial, answer steps 4-9 with "none" or null. If you would pay, or would take the free trial, answer steps 4-9 as the person deciding whether to pay after it.
+If you answer no AND would not take a free trial, answer steps 4-7 and 9 with "none". If you would pay, or would take the free trial, answer them as the person deciding whether to pay after it. Everyone answers step 8.
 1. pays_today: what you spend today on this job, to whom, and how you pay it (salary, hourly, per use, monthly, nothing...).
 2. answer: {q} yes or no: would you pay for it this month? try_free: if the offer has a free trial or free batch, would you take it (yes or no)? If it has none, not_offered.
 3. reason: why, in one or two sentences, in your own voice. objection: the doubt that weighs most about THIS offer. would_change_mind: the one thing that would flip your answer, or empty.
@@ -226,7 +228,7 @@ If you answer no AND would not take a free trial, answer steps 4-9 with "none" o
 5. cadence: one_time, monthly, seasonal, yearly or none.
 6. who_signs: who decides and from which budget.
 7. longest_commitment: the longest contract or commitment you would accept.
-8. fair_price and walk_away_price: numbers, in {unit}. Null if you would not pay.
+8. Prices, in {unit}, even if you would not buy (null only if you truly cannot say): too_cheap: so cheap you would doubt the quality. bargain: a good deal for what you get. getting_expensive: you would think hard before paying it. too_expensive: you would not pay it however good it is.
 9. pay_more_if: what would make you pay more, one line.""".format(
         offer=offer_text.strip(), q=first_question(profile), models=", ".join(PAY_MODELS), unit=unit)
 
@@ -247,7 +249,7 @@ def answer_problem(a, card_id=None):
         return "bad pay_model"
     if a["cadence"] not in CADENCES:
         return "bad cadence"
-    for k in ("fair_price", "walk_away_price"):
+    for k in PRICES:
         if a[k] is not None and not isinstance(a[k], (int, float)):
             return "%s must be a number or null" % k
     if card_id and a.get("id") not in (None, card_id):
@@ -370,6 +372,23 @@ def _median(xs):
     return statistics.median(xs) if xs else None
 
 
+def price_range(answers):
+    """The four-question price test, simplified: the low end is where as many buyers find a price getting
+    expensive as find it too cheap; the high end is where as many find it too expensive as a bargain.
+    Rough with 20 buyers: a range to check, not a price to set."""
+    full = [a for a in answers if all(isinstance(a[k], (int, float)) for k in PRICES)]
+    if len(full) < 5:
+        return None
+    n = float(len(full))
+    points = sorted({a[k] for a in full for k in PRICES})
+
+    def first(cond):
+        return next((p for p in points if cond(p)), None)
+    low = first(lambda p: sum(a["getting_expensive"] <= p for a in full) / n >= sum(a["too_cheap"] >= p for a in full) / n)
+    high = first(lambda p: sum(a["too_expensive"] <= p for a in full) / n >= sum(a["bargain"] >= p for a in full) / n)
+    return {"low": low, "high": high, "buyers": len(full)}
+
+
 def summarize(d, version):
     state, _ = load(d)
     cards, rows = collect(d, version)
@@ -392,8 +411,9 @@ def summarize(d, version):
         "by_segment": split("segment"), "by_attitude": split("attitude"),
         "pay_model": dict(Counter(a["pay_model"] for _, a in payers)),
         "cadence": dict(Counter(a["cadence"] for _, a in payers)),
-        "fair_price_median": _median(a["fair_price"] for _, a in payers),
-        "walk_away_median": _median(a["walk_away_price"] for _, a in payers),
+        "prices": {k: _median(a[k] for _, a in rows) for k in PRICES},
+        "price_range": price_range([a for _, a in rows]),
+        "price_answers": sum(all(isinstance(a[k], (int, float)) for k in PRICES) for _, a in rows),
         "price_unit": state["profile"]["price_unit"],
         "pays_today": [a["pays_today"] for _, a in rows],
         "reasons_no": [(c["id"], a["reason"]) for c, a in rows if a["answer"] == "no"],
@@ -428,12 +448,16 @@ def tally_md(s):
     out += ["## Why they say no", ""] + (['- %s: "%s"' % r for r in s["reasons_no"]] or ["(nobody)"]) + [""]
     out += ["## Objections to this version", ""] + ['- %s: "%s"' % r for r in s["objections"]] + [""]
     out += ["## What would flip a no", ""] + ["- %s" % x for x in s["flips"]] + [""]
+    pr, r = s["prices"], s["price_range"]
+    out += ["## Price (all buyers, %s)" % s["price_unit"], "",
+            "Median too cheap %s · bargain %s · getting expensive %s · too expensive %s" % (
+                pr["too_cheap"], pr["bargain"], pr["getting_expensive"], pr["too_expensive"]), ""]
+    out += [("Acceptable range: about %s to %s (from %d buyers; a range to check with real buyers, not a price "
+             "to set)" % (r["low"], r["high"], r["buyers"])) if r else "Too few price answers for a range.", ""]
     if s["ladder_n"]:
         out += ["## The money ladder (%d buyers who would pay or try it)" % s["ladder_n"], ""]
         out += _table(["how they'd pay", "buyers"], sorted(s["pay_model"].items(), key=lambda x: -x[1])) + [""]
         out += _table(["how often", "buyers"], sorted(s["cadence"].items(), key=lambda x: -x[1])) + [""]
-        out += ["Median fair price: %s · median walk-away: %s (%s)" % (
-            s["fair_price_median"], s["walk_away_median"], s["price_unit"]), ""]
         out += ["Who signs:"] + ["- %s" % x for x in s["who_signs"]] + [""]
         out += ["Longest commitment they'd accept:"] + ["- %s" % x for x in s["commitment"]] + [""]
         out += ["Would pay more if:"] + ["- %s" % x for x in s["pay_more_if"]] + [""]
@@ -458,7 +482,8 @@ def compare_md(a, b):
     if models:
         out += _table(["how they'd pay", a["version"], b["version"]],
                       [(m, a["pay_model"].get(m, 0), b["pay_model"].get(m, 0)) for m in models]) + [""]
-    out += ["Median fair price: %s → %s (%s)" % (a["fair_price_median"], b["fair_price_median"], b["price_unit"]), ""]
+    ra, rb = a["price_range"] or {}, b["price_range"] or {}
+    out += ["Price range: %s-%s → %s-%s (%s)" % (ra.get("low"), ra.get("high"), rb.get("low"), rb.get("high"), b["price_unit"]), ""]
     out += ["## Objections to %s (the next layer)" % b["version"], ""] + ['- %s: "%s"' % r for r in b["objections"]]
     return "\n".join(out)
 

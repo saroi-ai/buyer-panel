@@ -5,7 +5,7 @@ description: >-
   launching. It tests it on simulated buyers built from real research: maps 12-20 buyer groups (from
   /buyer-list, a deep research report, or its own research), screens each group with your offer, then runs
   the best 2-4 in depth on 20 buyers who each answer alone and walk a money ladder (would you pay or switch,
-  how, how often, how much, who signs). Then it fixes the top objection and re-tests on the same buyers.
+  how, how often, who signs) and a four-question price test. Then it fixes the top objection and re-tests on the same buyers.
   Best for services and software sold to businesses, comparing 2-3 pitches, pricing, and "why don't my
   emails get replies". Use when someone asks "would people pay for this", "test this on customers",
   "simulate buyers", "fake customers", "validate demand", "which pitch is better", "how should I price
@@ -176,9 +176,11 @@ it, file it with `PANEL save --version v1 --id B07` and the JSON on stdin. Never
    that was asked. Buyers can't answer maybe: no pay this month is a no.
 2. **Why the no's say no.** Group the objections into 3 themes, with a count and one quote each.
 3. **What would flip a no.** The most repeated answers.
-4. **The money ladder.** How the buyers who would pay or try it would pay, how often, the median fair and walk-away
-   price, who signs. Put it next to the research: how these buyers pay today and what rivals charge. Where
-   the panel and the research disagree, trust the research and say so.
+4. **The money ladder.** How the buyers who would pay or try it would pay, how often, who signs. Then the
+   **price test**: every buyer answered four prices (too cheap, a bargain, getting expensive, too
+   expensive); give the medians and the acceptable range from `tally`. Put it next to the research: how
+   these buyers pay today and what rivals charge. Where the panel and the research disagree, trust the
+   research and say so.
 5. **One sentence on what to change first.**
 
 ## Step 6: fix the top objection and re-test
