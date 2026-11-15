@@ -1,4 +1,3 @@
-import csv
 import json
 import os
 import sys
@@ -179,55 +178,24 @@ class Screen(unittest.TestCase):
         self.assertIn("**4 yes, 4 maybe, 4 no**", md)
 
 
-def write_list(path, rows):
-    with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=panel.COMPANY_FIELDS)
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
 
-
-def company(i, industry="Dental", niche="ortho", size="2-10", fit="fit", **over):
-    r = {"name": "Co %d" % i, "website": "https://co%d.com" % i, "industry": industry, "niche": niche,
-         "size_band": size, "size_evidence": "team page", "decides": "owner", "source": "Google Maps: dentists austin",
-         "fit": fit, "fit_reason": "posts job ads for this", "evidence_url": "https://co%d.com/jobs" % i}
-    r.update(over)
-    return r
-
-
-class LongList(unittest.TestCase):
-    def setUp(self):
-        self.path = os.path.join(tempfile.mkdtemp(), "companies.csv")
-
-    def test_needs_200_unless_told_otherwise(self):
-        write_list(self.path, [company(i) for i in range(50)])
+class RunRecord(unittest.TestCase):
+    def test_version_timing_rating_summary(self):
+        d = tempfile.mkdtemp()
+        panel.stage(d, "start", now=0)
+        panel.stage(d, "tally_v1", now=60 * 30)
+        panel.rate(d, 5)
+        rec = panel.run_record(d)
+        self.assertEqual(rec["version"], panel.skill_version())
+        self.assertIn("| %s | 1 | - | 30.0 | 5.0 |" % panel.skill_version(), panel.summary([d]))
         with self.assertRaises(panel.PanelError):
-            panel.load_companies(self.path)
-        self.assertEqual(len(panel.load_companies(self.path, 50)), 50)
+            panel.rate(d, 0)
 
-    def test_every_fit_needs_evidence_and_no_duplicates(self):
-        write_list(self.path, [company(1, evidence_url=""), company(2), company(3, website="https://www.co2.com/about")])
-        with self.assertRaises(panel.PanelError) as e:
-            panel.load_companies(self.path, 0)
-        self.assertIn("evidence_url", str(e.exception))
-        self.assertIn("same website", str(e.exception))
-
-    def test_clusters_by_industry_niche_size_and_drop_noes(self):
-        rows = [company(i) for i in range(4)] + [company(10 + i, size="51-200") for i in range(2)] + \
-               [company(20 + i, fit="no") for i in range(5)]
-        write_list(self.path, rows)
-        big, small = panel.clusters(panel.load_companies(self.path, 0))
-        self.assertEqual([(g["cluster"], g["companies"]) for g in big], [("Dental / ortho / 2-10", 4)])
-        self.assertEqual([g["companies"] for g in small], [2])
-
-    def test_map_examples_must_come_from_the_list(self):
-        write_list(self.path, [company(1, name="Acme Dental")])
-        known = panel.load_companies(self.path, 0)
-        panel.validate_map(map_rows(12), companies=known)
+    def test_map_without_buyer_list_counts_is_fine(self):
         m = map_rows(12)
-        m["profiles"][0]["examples"] = ["Made Up Inc"]
-        with self.assertRaises(panel.PanelError):
-            panel.validate_map(m, companies=known)
+        for r in m["profiles"]:
+            del r["companies"], r["examples"], r["cluster"]
+        self.assertEqual(len(panel.validate_map(m)), 12)
 
 
 if __name__ == "__main__":

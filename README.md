@@ -3,16 +3,15 @@
 A Claude Code skill that tests an idea, product or service on 20 simulated buyers before you spend money on it.
 
 **Start:** install it (below), open a new Claude Code session, type `/buyer-panel`, and give it your idea,
-or a product or service you have or are thinking of launching. It asks a few questions and takes about an
-hour, most of it building the company list.
+or a product or service you have or are thinking of launching. It asks a few questions; first results come in
+about 10 minutes.
 
 What makes it different from other "fake customer" prompts:
 
 - **Research first.** It finds how your buyers handle and pay for the job today, what rivals charge (from
   their pricing pages), and what buyers say in their own words, with links.
-- **The whole market first, from real companies.** It lists 200+ real companies that could buy, judges each
-  one from its own site (fit / maybe / no, with the reason and a link), groups the fits by industry, niche
-  and size, and turns the groups into 12 to 20 buyer profiles. It screens each profile with your offer and
+- **The whole market first.** It takes buyer groups from `/buyer-list` (200+ real companies, checked and
+  grouped) or a deep research report, maps 12 to 20 buyer profiles, screens each with your offer and
   recommends the 2 to 4 worth testing in depth. You pick.
 - **Buyers built from that research**, each shown a real quote, with a fixed share of people who are happy
   with what they have.
@@ -55,6 +54,11 @@ compares versions with each other, and treats the money ladder as questions to c
 `buyer-panel/handoff.json` carries everything to [Saroi Demand](https://demand.saroi.ai/?from=buyer-panel),
 which checks the objections against real buyer posts, finds rival prices and ads, corrects simulated answers
 with results from real campaigns, and runs versions with real buyers.
+
+## Quality across versions
+
+Each run writes `buyer-panel/run.json` on your machine: skill version, timing, results and your rating.
+Nothing is sent anywhere. `python3 scripts/panel.py summary <run folders>` compares runs by version.
 
 ## Tests
 
