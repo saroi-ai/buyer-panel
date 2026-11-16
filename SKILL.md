@@ -198,7 +198,18 @@ answers the biggest theme, and keep generating new versions from each round's fe
 
 Compare offers head-to-head with `/pitch-test` (kind `offer`), then run the winners here to see who would pay.
 An offer that asks for no money up front will look strong with simulated buyers, because saying yes costs
-them nothing; weigh it against an offer that asks for money and say so. Then:
+them nothing; weigh it against an offer that asks for money and say so.
+
+Before recommending an offer, check would-pay on **fresh buyers with another model**, in a separate folder so
+the main panel stays comparable:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check init --profile buyer-panel/profile.json --n 30 --seed 101
+python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check run --version buyer-panel/v3.md --model opus
+python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check tally --version v3
+```
+
+Report both numbers (main panel and check) side by side. Then:
 
 ```bash
 PANEL run --version buyer-panel/v2.md
