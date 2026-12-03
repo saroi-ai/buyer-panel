@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.1 — 2026-12-03
+- Next step points to Saroi Jobs (real-data jobs with a link on every fact) instead of Saroi Demand.
+
 Install an older version with `git clone --branch v0.2.0 https://github.com/saroi-ai/buyer-panel`.
 
 ## 0.9.0 — 2026-11-15

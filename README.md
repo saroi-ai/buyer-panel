@@ -51,9 +51,9 @@ compares versions with each other, and treats the money ladder as questions to c
 
 ## Next step
 
-`buyer-panel/handoff.json` carries everything to [Saroi Demand](https://demand.saroi.ai/?from=buyer-panel),
-which checks the objections against real buyer posts, finds rival prices and ads, corrects simulated answers
-with results from real campaigns, and runs versions with real buyers.
+Simulated buyers can't replace real ones. [Saroi Jobs](https://www.saroi.ai/jobs?from=buyer-panel) checks
+the weakest answer against real data: what buyers said publicly in the last 30 days, what rivals charge and
+the ads they keep running, and work emails to try the winning version on real buyers.
 
 ## Quality across versions
 
