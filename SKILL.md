@@ -5,7 +5,7 @@ description: >-
   launching. It tests it on simulated buyers built from real research: maps 12-20 buyer groups (from
   /buyer-list, a deep research report, or its own research), screens each group with your offer, then runs
   the best 2-4 in depth on 20 buyers who each answer alone and walk a money ladder (would you pay or switch,
-  how, how often, who signs) and a four-question price test. Then it fixes the top objection and re-tests on the same buyers.
+  how, how often, who signs) and a four-question price test. Then it rewrites the offer to answer the top objection, with its reasons, and re-tests on the same buyers, at least 3 rounds.
   Best for services and software sold to businesses, comparing 2-3 pitches, pricing, and "why don't my
   emails get replies". Use when someone asks "would people pay for this", "test this on customers",
   "simulate buyers", "fake customers", "validate demand", "which pitch is better", "how should I price
@@ -26,8 +26,20 @@ The tool is `panel.py` in this skill's `scripts/` folder:
 python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel <command>
 ```
 
-Below, `PANEL` means exactly that. If the variable is not expanded, use the base directory Claude Code
+Below, `PANEL` means the command above. Write it out in full each time; don't store it in a shell variable (zsh won't split it). If the variable is not expanded, use the base directory Claude Code
 printed for this skill. Everything is written under `buyer-panel/` in the current folder.
+
+## How to talk to the founder (read this first)
+
+Founders skim. Every chat message is short and easy to follow; the detail goes in files.
+
+- **Open with the answer in one plain sentence.** Then at most one small table and at most 4 short
+  bullets. Aim for under 12 lines per message, not counting a version you are showing.
+- **End with the one thing you need from them**, if anything, as a question.
+- **Put the rest in files** and name the file in one line ("Full table: `buyer-panel/screen.md`").
+  Never paste a long table, a list of every group, or every number into the chat.
+- Plain words. No jargon like "median" or "acceptable range" in the chat; say "most buyers called $300 a
+  bargain and $475 expensive".
 
 ## Step 0: welcome, then four questions
 
@@ -72,7 +84,9 @@ research report or buyer-list already covers). Write `buyer-panel/research.md`, 
 - **What buyers say, in their words.** 6 to 12 quotes from forums, reviews and communities (Reddit, review
   sites, public groups, YouTube comments). Open the thread and confirm the quote is there and on topic.
   Prefer posts with real engagement; skip off-topic or tiny threads. Keep complaints about the job and
-  about the rivals.
+  about the rivals. Note who wrote each one: a **buyer** (someone who has the problem) or a **vendor**
+  (a company selling into it: blog posts, landing pages). Only buyer quotes go into `verbatims`. If you find
+  fewer than 4 buyer quotes, say so plainly: the panel will lean on what vendors claim buyers feel.
 
 A page that won't load, blocks you or returns the wrong content is unknown, not evidence. Say what you
 could not find. Reddit often blocks direct fetches: if a browser tool is connected, read threads there;
@@ -87,9 +101,12 @@ with links, and one finding worth knowing now. Ask "anything wrong or missing?" 
 Use the best source you have, in this order, and say which one you used:
 
 1. **`buyer-list/handoff.json`** (from `/buyer-list`): real companies, checked and grouped by industry,
-   niche and size, with counts, who buys and examples. Use its groups.
+   niche and size, with counts, who decides, who pushes for it, what they use today, buying signals and
+   examples. Use its groups: who decides is who signs in the money ladder, and what they use today is the
+   rival or habit each buyer compares against.
 2. **A deep research report** the founder gives you: take the buyer types, sizes and companies it names.
-3. **Neither:** offer `/buyer-list` first (it builds a 200+ company list with deep research). If the founder
+3. **Neither:** offer `/buyer-list` first (it builds a 200+ company list with deep research; install it
+   with `npx skills add saroi-ai/buyer-list` if they don't have it). If the founder
    wants to go straight on, map the groups from your Step 1 research and say they are not backed by a
    company list.
 
@@ -122,9 +139,11 @@ PANEL screen --map buyer-panel/map.json --version buyer-panel/v1.md
 One quick isolated call per profile: would this land (yes / maybe / no), why, and what would need to be
 true. It prints the whole map sorted, with the five measures next to each answer.
 
-Show the founder the full table, then recommend **2 to 4 profiles to test in depth**, with one line each on
-why: lands best in the screen, strong measures, a group they can actually reach, or a surprise worth
-checking. Say which strong-looking profiles you dropped and why. The founder picks. A profile that said no
+Save the full table to `buyer-panel/screen.md`. In the chat, say the result in one sentence ("0 of 14
+groups would act; they say the email is generic"), then recommend **2 to 4 profiles to test in depth** in
+a small table: group, and why in a few words (lands best, strong measures, reachable, a surprise worth
+checking). Name the strong-looking groups you dropped in one line, with the reason in a few words, and
+point to `screen.md` for the rest. Then ask the founder to pick and how they reach these buyers. A profile that said no
 in the screen can still be worth a deep test when the measures are strong; the screen is a first pass.
 
 ## Step 2d: build the deep panel from the picks
@@ -148,12 +167,15 @@ Write `buyer-panel/profile.json` (shape: `examples/profile.example.json` in this
     it would replace.
 - `price_unit`: the unit buyers should answer in ("USD per quote", "USD per month").
 
-Show the founder the panel in five lines (groups, shares, how they pay today, the first question) and let
-them correct it. A wrong panel makes every answer wrong.
+Show the founder the panel in at most five short lines (groups with shares, how they pay today, the first
+question) and ask them to correct it or say "run it". A wrong panel makes every answer wrong. Say the run
+takes a while and you'll post one line after each round.
 
 ## Step 3: more versions (optional)
 
-If the founder has other versions to compare, write each to `buyer-panel/<name>.md` the same way as v1.
+If the founder has other versions to compare, write each to `buyer-panel/<name>.md` the same way as v1, with
+a `buyer-panel/<name>.why.md` that says `Changed: the founder's own version` and `Because:` what they wanted
+to try.
 
 ## Step 4: run it
 
@@ -173,7 +195,11 @@ Send one Agent call per buyer (subagent_type `general-purpose`, prompt `Read <br
 exactly.`), ten per message, then `PANEL check --version v1`. If a buyer prints its JSON instead of saving
 it, file it with `PANEL save --version v1 --id B07` and the JSON on stdin. Never write an answer yourself.
 
-## Step 5: read it to the founder, in this order
+## Step 5: write the full readout to a file
+
+Write the full readout to `buyer-panel/report.md`, in this order. Don't paste it into the chat; after the
+first run post one line only ("Your email: 0 of 20 would pay. Main reason: it adds cost on top of who they
+pay now. Rewriting."), then start Step 6.
 
 1. **The plain answer.** "7 of 20 would pay this month, 20 would take the free trial", with the question
    that was asked. Buyers can't answer maybe: no pay this month is a no.
@@ -184,53 +210,91 @@ it, file it with `PANEL save --version v1 --id B07` and the JSON on stdin. Never
    expensive); give the medians and the acceptable range from `tally`. Put it next to the research: how
    these buyers pay today and what rivals charge. Where the panel and the research disagree, trust the
    research and say so.
-5. **One sentence on what to change first.**
+5. **What to change first, and why**, in two or three sentences tied to the objections above.
 
-## Step 6: fix the top objection and re-test
+## Step 6: rewrite, re-test, repeat (at least 3 versions)
 
-Your job is to find what works for these buyers, not to polish the founder's current offer. Write `v2.md` that
-answers the biggest theme, and keep generating new versions from each round's feedback. Two kinds of change:
+Your job is to find what works for these buyers, not to polish the founder's current offer. Keep going round
+this loop on your own, without stopping to ask after each round, until `PANEL status` says **test with real
+buyers**: at least 3 versions, at most 4, or sooner if two rewrites in a row move would-pay by less than 2.
+The founder can stop it any time. Stop to ask only for a claim about the past (see below).
+
+Each round:
+
+1. **Write the next version**, `buyer-panel/vN.md`, answering the biggest objection from the last round.
+2. **Write its reasons** in `buyer-panel/vN.why.md`. `run` refuses a rewrite without them:
+
+   ```
+   Changed: what is different from the last version, in one line
+   Because: the objection it answers, how many buyers raised it, and one buyer's own words in quotes
+   New offer: yes or no (yes = something the founder would have to agree to deliver)
+   Kept: what stayed the same on purpose, and why (optional)
+   ```
+
+3. **Run it on the same buyers and compare:**
+
+   ```bash
+   PANEL run --version buyer-panel/vN.md
+   PANEL tally --version vN
+   PANEL compare --a v<N-1> --b vN
+   PANEL status
+   ```
+
+Two kinds of change:
 
 - **Offers** (price, size, scope, guarantee, payment model, channel, who it's for): invent freely from the
-  objections and the price test, even ones the founder doesn't sell yet. Label each one "new offer: you'd
-  have to agree to deliver this" when you report it.
-- **Facts about the past** (results, customers, case studies, proof numbers): never invent. Ask the founder.
+  objections and the price test, even ones the founder doesn't sell yet. Mark them `New offer: yes`.
+- **Facts about the past** (results, customers, case studies, proof numbers): never invent. Ask the founder,
+  and leave it out until they answer.
 
-Compare offers head-to-head with `/pitch-test` (kind `offer`), then run the winners here to see who would pay.
+**Write like a person, not a template.** Buyers skim and spot AI writing at once. Short sentences, the words
+the buyers themselves used in their answers, one concrete detail (a number, a deadline, a tool they named)
+instead of an adjective. No long dashes, no "not X, it's Y", no lists of three for rhythm, no "seamless",
+"unlock", "empower" or "game-changer". `run` flags these; rewrite before running.
+
+After each round, post **one line** in the chat so the founder sees progress: "v3: 0 of 20 would pay (was
+2). The free review made everyone take the free option. Trying a money-back first month next." Add the
+round's full detail (the version, why it changed with the buyer quote, before and after) to
+`buyer-panel/report.md`.
+
 An offer that asks for no money up front will look strong with simulated buyers, because saying yes costs
-them nothing; weigh it against an offer that asks for money and say so.
+them nothing; weigh it against an offer that asks for money and say so. To compare several offers at once,
+use `/pitch-test` (kind `offer`), then run the winners here.
 
-Before recommending an offer, check would-pay on **fresh buyers with another model**, in a separate folder so
-the main panel stays comparable:
+`PANEL status` shows would-pay by version and by buyer group, and one line per version on what it changed.
+It names the buyer groups to test first. A group the screen dropped can still come out ahead here; say so
+when it happens.
+
+**Optional, before recommending an offer:** check would-pay on **fresh buyers with another model**, in a
+separate folder so the main panel stays comparable. It is 30 more buyer calls on Opus (on a Claude plan
+this uses more of your limit; with an API key it costs about $1-2), so ask first. Use the version you are
+about to recommend (`vN` below is that file, e.g. `v2`):
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check init --profile buyer-panel/profile.json --n 30 --seed 101
-python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check run --version buyer-panel/v3.md --model opus
-python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check tally --version v3
+python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check run --version buyer-panel/vN.md --model opus
+python3 "${CLAUDE_SKILL_DIR}/scripts/panel.py" --dir buyer-panel-check tally --version vN
 ```
 
-Report both numbers (main panel and check) side by side. Then:
+Report both numbers (main panel and check) side by side.
 
-```bash
-PANEL run --version buyer-panel/v2.md
-PANEL compare --a v1 --b v2
-```
+## Step 7: the final message, then the next step
 
-Same seed, same buyers, so the difference is the change. Report the change in would pay / free trial / no and the
-objections to v2: that is the next layer. Then:
+The final chat message has exactly these parts, short, in this order:
 
-```bash
-PANEL status
-```
+1. **The answer in one sentence:** which version to send and the price call. ("Send v4 and keep $400 for
+   one location.")
+2. **The winning version, in full,** in a quote block, so the founder never has to open a file to read it.
+3. **One small table:** would pay this month, by version.
+4. **Offers you added that they must agree to** (every `New offer: yes` change still in the winner), as a
+   short list with a yes/no question: "v4 offers $250 for each extra location and no charge for a first
+   month that isn't right. OK to keep both?" Never leave these only in a file.
+5. **What you need from them**, if anything (proof, references), in one line.
+6. **One line of limits:** "Simulated buyers say yes far more than real ones: use this to compare versions,
+   not to forecast." Then point to `buyer-panel/report.md` for groups, price answers and the rest.
+7. Ask for a 1 to 5 rating, and give the next step in one line.
 
-It shows would-pay by version and by buyer group, and says **keep going** (fix the next objection, asking the
-founder before any new claim and for any new input) or **test with real buyers** (two rewrites in a row moved
-would-pay by less than 2, or 4 versions done). It names the buyer groups to test first. A group the screen
-dropped can still come out ahead here; say so when it happens.
-
-## Step 7: what this can't tell you, and the next step
-
-Say these limits once, plainly:
+Put these limits in `report.md`, in full:
 
 - **Simulated buyers say yes far more than real ones.** When we checked panels against real campaign
   results, the objections matched and the yes rate was far too high. Treat any yes rate as a ceiling and
@@ -244,7 +308,7 @@ Ask the founder to rate how useful this was, 1 to 5, and record it with their wo
 `PANEL rate --score <n> --note "<what they said>"`. The run record (`buyer-panel/run.json`) stays on their
 machine and holds the skill version, timing, results and rating, so versions can be compared.
 
-Then make the next step concrete, once, without pushing:
+Then write the next step, once, in one line, without pushing:
 
 ```bash
 PANEL handoff
@@ -268,5 +332,7 @@ checks the panel's weakest point against real data, priced before it runs and wi
 - Never answer for a buyer, never edit a buyer's answer, never drop a failed buyer silently.
 - Every number you report comes from `tally` or `compare`.
 - Call them simulated buyers every time. Never quote them as customers or testimonials.
+- When every buyer in a group gives the same answer, say it is one group's view, not 7 separate votes:
+  buyers built from the same facts tend to agree.
 - Never promise sales, revenue or conversion. This finds objections and wording.
 - Research claims carry a link. Anything without one is labelled a guess.

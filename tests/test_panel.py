@@ -105,16 +105,46 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("0 of 4 would pay this month", md)
         self.assertIn("1 would take the free trial", md)
         a2 = [answer(answer="yes", pay_model="per_use", cadence="monthly", bargain=12, too_expensive=30)] * 2 + [answer()] * 2
+        with self.assertRaises(panel.PanelError):  # a rewrite needs its reasons
+            panel.run(self.d, self.v2, runner=fake_runner(a2), concurrency=1)
+        open(os.path.join(self.tmp, "v2.why.md"), "w").write(
+            'Changed: added a free first month\nBecause: 3 of 4 said they cannot test it first. "No way to try it."\nNew offer: yes')
         panel.run(self.d, self.v2, runner=fake_runner(a2), concurrency=1)
         panel.tally(self.d, "v2")
         st = panel.status(self.d)
         self.assertEqual((st["decision"], st["yes"]), ("keep_going", [0, 2]))
-        self.assertTrue(panel.echoes("my 170-email experience", "I sent 170 cold emails"))
-        c = panel.compare_md(panel.summarize(self.d, "v1"), panel.summarize(self.d, "v2"))
+        self.assertIn("at least 3 versions", st["say"])
+        self.assertIn("v2: added a free first month", panel.status_md(st))
+        self.assertTrue(panel.echoes("my 40-email test", "I sent 40 cold emails"))
+        c = panel.compare_md(panel.summarize(self.d, "v1"), panel.summarize(self.d, "v2"), self.d)
         self.assertIn("| yes | 0 | 2 | +2 |", c)
+        self.assertIn("What changed in v2, and why", c)
+        self.assertIn("cannot test it first", c)
         h = panel.handoff(self.d)
         self.assertEqual(set(h["versions"]), {"v1", "v2"})
+        self.assertIn("free first month", h["versions"]["v2"]["why"])
         self.assertEqual(set(h["results"]), {"v1", "v2"})
+
+    def test_why_needs_both_fields_and_status_runs_three_rounds(self):
+        panel.run(self.d, self.v1, runner=fake_runner([answer()] * 4), concurrency=1)
+        open(os.path.join(self.tmp, "v2.why.md"), "w").write("Changed: shorter")
+        with self.assertRaises(panel.PanelError) as e:
+            panel.run(self.d, self.v2, runner=fake_runner([answer()] * 4), concurrency=1)
+        self.assertIn("Because:", str(e.exception))
+
+    def test_copy_warnings_flag_ai_phrasing(self):
+        w = panel.copy_warnings("We don't just do books \u2014 we unlock growth. It's not about cost, it's about time.")
+        self.assertTrue(any("dash" in x for x in w))
+        self.assertIn('"unlock"', w)
+        self.assertIn('a "not X, it\'s Y" line', w)
+        self.assertEqual(panel.copy_warnings("Your books closed by the 10th, in your own QuickBooks. $400 a location."), [])
+
+    def test_trial_ignored_when_most_buyers_saw_none(self):
+        a1 = [answer(try_free="yes", answer="no")] + [answer(try_free="not_offered")] * 3
+        panel.run(self.d, self.v1, runner=fake_runner(a1), concurrency=1)
+        s, md = panel.tally(self.d, "v1")
+        self.assertEqual((s["try_free"], s["ladder_n"], s["try_free_offered"]), (0, 0, False))
+        self.assertNotIn("free trial", md.split("\n")[2])
 
     def test_a_failed_buyer_is_reported_not_invented(self):
         def broken(cmd, stdin):

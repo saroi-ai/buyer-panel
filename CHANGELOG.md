@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 — 2026-12-04
+- The rewrite loop runs at least 3 versions on its own (at most 4) before saying "test with real buyers". The
+  founder can stop it; it asks only before adding a claim about past results.
+- Every version after the first needs `<version>.why.md`: what changed, which objection it answers with a count
+  and a buyer quote, and whether it is a new offer. `run` refuses a rewrite without it. `compare`, `status` and
+  `handoff` show the reasons.
+- `run` flags offer text that reads like AI wrote it (long dashes, "not X, it's Y", "unlock", "seamless"...).
+- SKILL.md: plain-writing rules for every version; reports show the version, why it changed, then the result.
+- Reads buyer-list 0.5.0's hand-off: who decides signs in the money ladder, what they use today is the rival.
+- Short chat messages: each opens with the answer in one sentence, at most one small table and a few bullets.
+  Full tables and every round go to `buyer-panel/screen.md` and `buyer-panel/report.md`. The final message
+  shows the winning version in full and asks the founder to agree to any new offers it added.
+
+## 0.9.2 — 2026-12-03
+- Found in a stranger-style test run before going public.
+- Step 6 in order: run v2 and `status` first; the 30 fresh Opus buyers are an optional check at the end, on the version you recommend, with its cost said up front.
+- `run` says who pays before it starts (your Claude plan, or your API key if `ANTHROPIC_API_KEY` is set); on a plan the cost line reads "at API prices, not billed".
+- A free trial counts only when most buyers saw one, so a panel with no trial no longer reports "0 would take the free trial".
+- Research keeps buyer quotes apart from vendor copy and warns when there are fewer than 4 buyer quotes.
+- Says when a whole buyer group answers the same way that it is one view, not separate votes.
+- README and SKILL link to buyer-list and say how to install it; "1 buyer" in the money ladder heading.
+
 ## 0.9.1 — 2026-12-03
 - Next step points to Saroi Jobs (real-data jobs with a link on every fact) instead of Saroi Demand.
 
@@ -18,7 +40,7 @@ Install an older version with `git clone --branch v0.2.0 https://github.com/saro
 - The run is timed from before the first message.
 
 ## 0.6.0 — 2026-11-15
-- Found in the first real run (Saroi Demand): the screen let buyers say "maybe" and all 12 profiles did, so
+- Found in the first real run: the screen let buyers say "maybe" and all 12 profiles did, so
   it could not rank them. The screen is now yes/no ("would you act this week?"); with forced yes/no 3 of 12
   said yes. When every profile answers the same, the screen says it can't rank them.
 - Fixed: the screen's table printed as raw Python.

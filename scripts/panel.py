@@ -26,6 +26,7 @@ import concurrent.futures as cf
 import json
 import os
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -288,6 +289,14 @@ def _call(cmd, stdin):
     return done.returncode, done.stdout, done.stderr
 
 
+
+def billing_note():
+    """Say before a run who pays for the buyer calls: an API key in the environment bills per token."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return ("Billing: ANTHROPIC_API_KEY is set, so these buyer calls bill your API account per token. "
+                "Unset it to run on your Claude plan instead.")
+    return "Billing: your Claude plan (no API key set)."
+
 def ask_one(card, profile, offer_text, model, runner=_call):
     cmd = ["claude", "-p", "--safe-mode", "--model", model, "--no-session-persistence", "--tools", "",
            "--output-format", "json", "--json-schema", json.dumps(schema()),
@@ -311,12 +320,64 @@ def ask_one(card, profile, offer_text, model, runner=_call):
     return a, None, cost
 
 
-def run(d, version_path, model="sonnet", concurrency=4, runner=_call):
-    state, cards = load(d)
+# ── each rewrite carries its reasons, and reads like a person wrote it ─────────────
+WHY_FIELDS = ("Changed:", "Because:")
+# Phrases that make an offer read like it was written by an AI. Flagged, never blocking.
+AI_TELLS = (("\u2014", "a long dash"), ("\u2013", "a dash"), (" -- ", "a double-hyphen dash"),
+            ("not just", "\"not just\""), ("not only", "\"not only\""), ("it's not about", "\"it's not about\""),
+            ("here's the thing", "\"here's the thing\""), ("game-changer", "\"game-changer\""),
+            ("game changer", "\"game changer\""), ("seamless", "\"seamless\""), ("unlock", "\"unlock\""),
+            ("leverage", "\"leverage\""), ("revolutioniz", "\"revolutionize\""), ("elevate", "\"elevate\""),
+            ("empower", "\"empower\""), ("supercharge", "\"supercharge\""), ("effortless", "\"effortless\""),
+            ("cutting-edge", "\"cutting-edge\""), ("in today's", "\"in today's...\""), ("delve", "\"delve\""))
+
+
+def copy_warnings(text):
+    """AI-sounding phrases in an offer. Buyers read these as a template, so rewrite them in plain words."""
+    low = text.lower()
+    out = [label for pat, label in AI_TELLS if pat in low]
+    if re.search(r"\b(isn't|is not|aren't|not)\b[^.\n]{1,40}[.,;]\s*(it's|it is|they're)\b", low):
+        out.append("a \"not X, it's Y\" line")
+    return out
+
+
+def why_path(version_path):
+    return os.path.splitext(version_path)[0] + ".why.md"
+
+
+def read_why(d, version_path):
+    """The reasons behind a rewrite, from <version>.why.md next to it. Required for every version after the
+    first, so the founder (and anyone reading later) can see what changed and which objection it answers."""
+    v = _vname(version_path)
+    others = [f[:-5] for f in os.listdir(os.path.join(d, "versions"))] if os.path.isdir(os.path.join(d, "versions")) else []
+    first = not [o for o in others if o != v]
+    p = why_path(version_path)
+    if not os.path.exists(p):
+        if first:
+            return ""
+        raise PanelError("%s needs its reasons in %s: what changed (Changed:), which objection it answers and how "
+                         "many buyers raised it, with a quote (Because:), and whether it is a new offer the founder "
+                         "must agree to deliver (New offer: yes/no)" % (v, p))
+    with open(p, encoding="utf-8") as fh:
+        why = fh.read().strip()
+    missing = [f for f in WHY_FIELDS if f.lower() not in why.lower()]
+    if missing:
+        raise PanelError("%s is missing %s" % (p, ", ".join(missing)))
+    return why
+
+
+def _save_version(d, version_path):
     v = _vname(version_path)
     with open(version_path, encoding="utf-8") as fh:
         offer_text = fh.read()
-    _write(os.path.join(d, "versions", v + ".json"), {"text": offer_text})
+    why = read_why(d, version_path)
+    _write(os.path.join(d, "versions", v + ".json"), {"text": offer_text, "why": why})
+    return v, offer_text
+
+
+def run(d, version_path, model="sonnet", concurrency=4, runner=_call):
+    state, cards = load(d)
+    v, offer_text = _save_version(d, version_path)
     todo = [c for c in cards if not _ok(d, v, c["id"])]
     failed, cost = [], 0.0
     with cf.ThreadPoolExecutor(max(1, concurrency)) as ex:
@@ -335,10 +396,7 @@ def run(d, version_path, model="sonnet", concurrency=4, runner=_call):
 def briefs(d, version_path):
     """Fallback when `claude -p` is not available: one brief per buyer for a separate sub-agent."""
     state, cards = load(d)
-    v = _vname(version_path)
-    with open(version_path, encoding="utf-8") as fh:
-        offer_text = fh.read()
-    _write(os.path.join(d, "versions", v + ".json"), {"text": offer_text})
+    v, offer_text = _save_version(d, version_path)
     out = []
     for c in cards:
         if _ok(d, v, c["id"]):
@@ -409,8 +467,10 @@ def summarize(d, version):
     state, _ = load(d)
     cards, rows = collect(d, version)
     count = Counter(a["answer"] for _, a in rows)
-    triers = [(c, a) for c, a in rows if a["try_free"] == "yes"]
-    payers = [(c, a) for c, a in rows if a["answer"] == "yes" or a["try_free"] == "yes"]  # the ladder's audience
+    # a trial counts as offered only when most buyers saw one; a few may say yes to a trial that isn't there
+    offered = sum(a["try_free"] != "not_offered" for _, a in rows) * 2 > len(rows)
+    triers = [(c, a) for c, a in rows if offered and a["try_free"] == "yes"]
+    payers = [(c, a) for c, a in rows if a["answer"] == "yes" or (offered and a["try_free"] == "yes")]  # the ladder's audience
 
     def split(key):
         out = {}
@@ -423,7 +483,7 @@ def summarize(d, version):
         "version": version, "n": len(cards), "answered": len(rows), "missing": len(cards) - len(rows),
         "branch": state["profile"]["branch"], "first_question": first_question(state["profile"]),
         "yes": count["yes"], "no": count["no"], "try_free": len(triers), "ladder_n": len(payers),
-        "try_free_offered": sum(a["try_free"] != "not_offered" for _, a in rows),
+        "try_free_offered": offered,
         "by_segment": split("segment"), "by_attitude": split("attitude"),
         "pay_model": dict(Counter(a["pay_model"] for _, a in payers)),
         "cadence": dict(Counter(a["cadence"] for _, a in payers)),
@@ -476,7 +536,7 @@ def tally_md(s):
     out += [("Acceptable range: about %s to %s (from %d buyers; a range to check with real buyers, not a price "
              "to set)" % (r["low"], r["high"], r["buyers"])) if r else "Too few price answers for a range.", ""]
     if s["ladder_n"]:
-        out += ["## The money ladder (%d buyers who would pay or try it)" % s["ladder_n"], ""]
+        out += ["## The money ladder (%d %s who would pay or try it)" % (s["ladder_n"], "buyer" if s["ladder_n"] == 1 else "buyers"), ""]
         out += _table(["how they'd pay", "buyers"], sorted(s["pay_model"].items(), key=lambda x: -x[1])) + [""]
         out += _table(["how often", "buyers"], sorted(s["cadence"].items(), key=lambda x: -x[1])) + [""]
         out += ["Who signs:"] + ["- %s" % x for x in s["who_signs"]] + [""]
@@ -494,10 +554,18 @@ def tally(d, version):
     return s, md
 
 
-def compare_md(a, b):
+def _why_of(d, version):
+    p = os.path.join(d, "versions", version + ".json") if d else ""
+    return (_read(p).get("why") or "") if p and os.path.exists(p) else ""
+
+
+def compare_md(a, b, d=None):
     def row(k):
         return (k, a[k], b[k], "%+d" % (b[k] - a[k]))
     out = ["# %s vs %s (same buyers)" % (a["version"], b["version"]), ""]
+    why = _why_of(d, b["version"])
+    if why:
+        out += ["## What changed in %s, and why" % b["version"], "", why, ""]
     out += _table(["", a["version"], b["version"], "change"], [row("yes"), row("try_free"), row("no")]) + [""]
     models = sorted(set(a["pay_model"]) | set(b["pay_model"]))
     if models:
@@ -520,7 +588,8 @@ def handoff(d):
     versions = {}
     vdir = os.path.join(d, "versions")
     for f in sorted(os.listdir(vdir)) if os.path.isdir(vdir) else []:
-        versions[f[:-5]] = _read(os.path.join(vdir, f))["text"]
+        vj = _read(os.path.join(vdir, f))
+        versions[f[:-5]] = {"text": vj["text"], "why": vj.get("why", "")}
     out = {"source": "buyer-panel skill", "profile": state["profile"], "seed": state["seed"], "n": state["n"],
            "versions": versions, "results": results}
     _write(os.path.join(d, "handoff.json"), out)
@@ -553,9 +622,13 @@ def status(d):
     elif len(ss) >= 4:
         decision, say = "test_real", "Four versions tested. Stop rewriting; test the best version with real buyers."
     else:
-        decision, say = "keep_going", "Fix the top objection to %s (ask the founder before adding any claim) and run the next version." % vs[-1]
+        decision, say = "keep_going", ("Fix the top objection to %s and run the next version now (at least 3 versions "
+                                       "before stopping). Ask the founder only before adding a claim about past results; "
+                                       "mark new offers so they can agree to them." % vs[-1])
     ranked = sorted(last["by_segment"].items(), key=lambda kv: -kv[1].get("yes", 0))
-    return {"decision": decision, "say": say, "versions": vs, "yes": yes, "by_segment": segs,
+    changed = {v: next((l.split(":", 1)[1].strip() for l in _why_of(d, v).splitlines()
+                        if l.lower().startswith("changed:")), "") for v in vs}
+    return {"decision": decision, "say": say, "versions": vs, "yes": yes, "by_segment": segs, "changed": changed,
             "best_groups": [g for g, c in ranked[:2] if c.get("yes", 0) > 0]}
 
 
@@ -565,7 +638,11 @@ def status_md(st):
     rows = [(g,) + tuple(v) for g, v in st["by_segment"].items()]
     out = ["## %s" % st["decision"].replace("_", " "), "",
            "Would pay, by version: " + " → ".join("%s %d" % kv for kv in zip(st["versions"], st["yes"])), ""]
-    out += _table(["buyer group"] + st["versions"], rows) + ["", st["say"]]
+    out += _table(["buyer group"] + st["versions"], rows)
+    ch = [(v, st.get("changed", {}).get(v)) for v in st["versions"]]
+    if any(c for _, c in ch):
+        out += ["", "What each version changed:"] + ["- %s: %s" % (v, c or "the starting version") for v, c in ch]
+    out += ["", st["say"]]
     if st["best_groups"]:
         out += ["", "Buyer groups to test first with real buyers: " + "; ".join(st["best_groups"]) +
                 ". Confidence: Low (simulated only)."]
@@ -772,8 +849,16 @@ def main(argv=None):
             cards = init(d, args.profile, args.n, args.seed)
             print("dealt %d buyers (seed %d) into %s. Next: run --version <file>" % (len(cards), args.seed, d))
         elif args.cmd == "run":
+            print(billing_note())
+            with open(args.version, encoding="utf-8") as fh:
+                warn = copy_warnings(fh.read())
+            if warn:
+                print("Reads like AI wrote it (%s). Buyers notice; consider rewriting in plain words." % ", ".join(warn))
             todo, failed, cost = run(d, args.version, args.model, args.concurrency)
-            print("%d buyers asked, %d failed%s" % (todo, len(failed), (", cost $%.2f" % cost) if cost else ""))
+            paid = bool(os.environ.get("ANTHROPIC_API_KEY"))
+            print("%d buyers asked, %d failed%s" % (todo, len(failed), (
+                (", cost $%.2f" % cost) if paid else (", about $%.2f at API prices (on your plan, not billed)" % cost))
+                if cost else ""))
             for cid, err in failed:
                 print("  %s: %s" % (cid, err))
             if failed and all("exit" in e or "OSError" in e or "FileNotFound" in e for _, e in failed):
@@ -795,7 +880,7 @@ def main(argv=None):
             print(md)
         elif args.cmd == "compare":
             a, b = summarize(d, args.a), summarize(d, args.b)
-            md = compare_md(a, b)
+            md = compare_md(a, b, d)
             with open(os.path.join(d, "results", "%s-vs-%s.md" % (args.a, args.b)), "w", encoding="utf-8") as fh:
                 fh.write(md + "\n")
             print(md)
